@@ -36,6 +36,28 @@ docker compose up --build
 
 После запуска откройте http://localhost:8000. Документация API доступна по адресу http://localhost:8000/docs.
 
+Если PowerShell сообщает `docker: CommandNotFoundException`, закройте и заново откройте терминал после установки Docker Desktop. Для текущей сессии PowerShell можно временно выполнить:
+
+```powershell
+$env:Path += ';C:\Program Files\Docker\Docker\resources\bin'
+```
+
+Для сети с TLS-инспекцией корневой CA хранится только локально. Укажите путь к нему в `docker-compose.override.yml`, который исключён из Git:
+
+```yaml
+services:
+  backend:
+    build:
+      secrets:
+        - npm_ca
+
+secrets:
+  npm_ca:
+    file: /absolute/path/to/your-ca.crt
+```
+
+Docker передаст файл через BuildKit secret, не включая его в слои образа. В обычной сети override-файл не требуется.
+
 Демонстрационные учётные записи:
 
 | Роль | Логин | Пароль |
