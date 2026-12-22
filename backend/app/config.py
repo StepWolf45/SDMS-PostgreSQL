@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     bootstrap_admin_username: str = "admin"
     bootstrap_admin_password: str = "Admin123!"
     bootstrap_admin: bool = True
+    bootstrap_demo_users: bool = True
+    demo_user_password: str = "Demo123!"
     discovery_sample_size: int = 200
     audit_retention_days: int = 90
 
