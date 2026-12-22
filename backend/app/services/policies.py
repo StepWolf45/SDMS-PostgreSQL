@@ -237,6 +237,8 @@ def preview_rows(
     if not has_table_access(session, registered, target_user, published_only=False):
         raise PolicyError("У выбранного пользователя нет доступа к таблице")
     sources = sources_for_table(session, registered)
+    if sources.source_key != "default":
+        sync_target_metadata(session, registered, sources.admin)
     secret = context_secret(session, registered, sources)
     columns = list(
         session.scalars(

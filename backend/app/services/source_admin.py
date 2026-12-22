@@ -39,7 +39,7 @@ def test_source(payload: ConnectionRequest) -> str:
     try:
         with engine.connect() as connection:
             version = connection.scalar(text("SELECT version()"))
-            major = int(connection.scalar(text("SHOW server_version_num")) // 10000)
+            major = int(connection.scalar(text("SHOW server_version_num"))) // 10000
         if major < 15:
             raise SourceConnectionError("Требуется PostgreSQL версии 15 или новее")
         return version
@@ -134,8 +134,10 @@ def deactivate_current_source(session: Session) -> None:
 
 
 def connect_source(session: Session, payload: ConnectionRequest) -> DataSourceConfig:
-    version = provision_source(payload)
+    provision_source(payload)
     deactivate_current_source(session)
+    admin_password = encrypt_value(session, payload.admin_password)
+    runtime_password = encrypt_value(session, payload.runtime_password)
     config = session.get(DataSourceConfig, 1)
     if config is None:
         config = DataSourceConfig(id=1)
@@ -145,9 +147,9 @@ def connect_source(session: Session, payload: ConnectionRequest) -> DataSourceCo
     config.port = payload.port
     config.database_name = payload.database_name
     config.admin_username = payload.admin_username
-    config.admin_password_encrypted = encrypt_value(session, payload.admin_password)
+    config.admin_password_encrypted = admin_password
     config.runtime_username = "sdms_runtime"
-    config.runtime_password_encrypted = encrypt_value(session, payload.runtime_password)
+    config.runtime_password_encrypted = runtime_password
     config.sslmode = payload.sslmode
     config.status = "READY"
     config.last_error = None
