@@ -86,10 +86,28 @@ class SensitivityType(Base):
     default_mask_params: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
 
 
+class DataSourceConfig(TimestampMixin, Base):
+    __tablename__ = "data_source_config"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    host: Mapped[str] = mapped_column(String(255))
+    port: Mapped[int] = mapped_column(Integer)
+    database_name: Mapped[str] = mapped_column(String(63))
+    admin_username: Mapped[str] = mapped_column(String(64))
+    admin_password_encrypted: Mapped[str] = mapped_column(Text)
+    runtime_username: Mapped[str] = mapped_column(String(64), default="sdms_runtime")
+    runtime_password_encrypted: Mapped[str] = mapped_column(Text)
+    sslmode: Mapped[str] = mapped_column(String(16), default="prefer")
+    status: Mapped[str] = mapped_column(String(16), default="READY")
+    last_error: Mapped[str | None] = mapped_column(Text)
+
+
 class RegisteredTable(TimestampMixin, Base):
     __tablename__ = "registered_tables"
     __table_args__ = (
-        UniqueConstraint("schema_name", "table_name"),
+        UniqueConstraint("source_key", "schema_name", "table_name", name="uq_registered_tables_source_schema_table"),
+        Index("ix_registered_tables_source_key", "source_key"),
         CheckConstraint(
             "status IN ('REGISTERED', 'SCANNING', 'SCANNED', 'CONFIGURED', 'PUBLISHED', 'ERROR')",
             name="status",
@@ -107,6 +125,7 @@ class RegisteredTable(TimestampMixin, Base):
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[int] = mapped_column(BigInteger, ForeignKey("sdms.users.id"))
+    source_key: Mapped[str] = mapped_column(String(16), default="default", server_default="default")
 
 
 class TableColumn(Base):
