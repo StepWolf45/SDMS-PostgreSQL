@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
+from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
@@ -8,6 +9,7 @@ from app import __version__
 from app.bootstrap import bootstrap
 from app.config import get_settings
 from app.database import engine
+from app.routers import auth
 
 settings = get_settings()
 
@@ -25,8 +27,20 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
 
+
+@app.middleware("http")
+async def request_id(request: Request, call_next):
+    identifier = str(uuid4())
+    request.state.request_id = identifier
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = identifier
+    return response
+
+
+app.include_router(auth.router)
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
