@@ -213,3 +213,33 @@ class RowsResponse(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+class AuditEventResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    occurred_at: datetime
+    archived_at: datetime | None
+    user_id: int | None
+    username: str
+    action: str
+    outcome: str
+    table_id: int | None
+    table_name: str | None = None
+    object_type: str | None
+    object_id: str | None
+    details: dict[str, Any]
+    ip_address: str | None
+    request_id: str
+
+
+class AuditListResponse(BaseModel):
+    items: list[AuditEventResponse]
+    total: int
+    page: int
+    page_size: int
+
+
+class ArchiveResponse(BaseModel):
+    archived: int

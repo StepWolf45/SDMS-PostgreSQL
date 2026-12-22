@@ -258,12 +258,14 @@ class AuditEvent(Base):
     __tablename__ = "audit_events"
     __table_args__ = (
         Index("ix_audit_events_occurred_at", "occurred_at"),
+        Index("ix_audit_events_archived_at", "archived_at"),
         Index("ix_audit_events_table_id", "table_id"),
         Index("ix_audit_events_user_id", "user_id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     user_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("sdms.users.id", ondelete="SET NULL")
     )
