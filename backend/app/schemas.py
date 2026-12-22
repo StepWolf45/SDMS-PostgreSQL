@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -53,3 +55,95 @@ class UserUpdate(BaseModel):
 
 class UserListResponse(BaseModel):
     items: list[UserResponse]
+
+
+class SourceTableResponse(BaseModel):
+    schema_name: str
+    table_name: str
+    registered: bool
+
+
+class RegisterTableRequest(BaseModel):
+    schema_name: str = Field(min_length=1, max_length=63)
+    table_name: str = Field(min_length=1, max_length=63)
+    display_name: str | None = Field(default=None, max_length=200)
+
+
+class RegisteredTableResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    schema_name: str
+    table_name: str
+    display_name: str
+    status: str
+    view_schema: str
+    view_name: str
+    published_at: datetime | None
+    last_error: str | None
+
+
+class TableSummaryResponse(BaseModel):
+    table: RegisteredTableResponse
+    total_columns: int
+    reviewed_columns: int
+    sensitive_columns: int
+
+
+class TableColumnResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    table_id: int
+    ordinal_position: int
+    column_name: str
+    data_type: str
+    is_nullable: bool
+    is_primary_key: bool
+    classification_status: str
+    sensitivity_code: str | None
+    sensitivity_level: int
+    detection_confidence: float
+    detection_reason: str
+    match_ratio: float
+    is_active: bool
+
+
+class TableDetailResponse(BaseModel):
+    table: RegisteredTableResponse
+    columns: list[TableColumnResponse]
+    latest_scan_id: int | None
+
+
+class DiscoveryScanResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    table_id: int
+    status: str
+    sample_size: int
+    started_at: datetime
+    finished_at: datetime | None
+    error: str | None
+
+
+class ColumnReviewDecision(BaseModel):
+    column_id: int
+    classification_status: str = Field(pattern=r"^(CONFIRMED|NOT_SENSITIVE)$")
+    sensitivity_code: str | None = Field(default=None, max_length=32)
+    sensitivity_level: int = Field(default=0, ge=0, le=4)
+
+
+class ClassificationReviewRequest(BaseModel):
+    decisions: list[ColumnReviewDecision] = Field(min_length=1)
+
+
+class SensitivityTypeResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str
+    name: str
+    description: str
+    default_level: int
+    default_mask_function: str
+    default_mask_params: dict
