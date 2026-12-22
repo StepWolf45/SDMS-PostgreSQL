@@ -105,8 +105,8 @@ class RegisteredTable(TimestampMixin, Base):
 class TableColumn(Base):
     __tablename__ = "table_columns"
     __table_args__ = (
-        UniqueConstraint("table_id", "column_name"),
-        UniqueConstraint("table_id", "ordinal_position"),
+        UniqueConstraint("table_id", "column_name", name="uq_table_columns_table_id_column_name"),
+        UniqueConstraint("table_id", "ordinal_position", name="uq_table_columns_table_id_ordinal_position"),
         CheckConstraint(
             "classification_status IN ('UNREVIEWED', 'CONFIRMED', 'NOT_SENSITIVE')",
             name="classification_status",
