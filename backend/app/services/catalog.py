@@ -122,6 +122,7 @@ def scan_table(
     session: Session, registered: RegisteredTable, user: User
 ) -> DiscoveryScan:
     settings = get_settings()
+    was_published = registered.status == "PUBLISHED"
     scan = DiscoveryScan(
         table_id=registered.id,
         started_by=user.id,
@@ -170,12 +171,14 @@ def scan_table(
                 column.detection_confidence = best.confidence if best else 0
                 column.detection_reason = best.reason if best else "Признаки чувствительных данных не обнаружены"
                 column.match_ratio = best.match_ratio if best else 0
-        if registered.status == "PUBLISHED" and registered.schema_signature != signature:
+        if was_published and registered.schema_signature != signature:
             from app.services.policies import unpublish_table
 
             unpublish_table(registered)
             registered.status = "SCANNED"
-        elif registered.status != "PUBLISHED":
+        elif was_published:
+            registered.status = "PUBLISHED"
+        else:
             registered.status = "SCANNED"
         registered.schema_signature = signature
         scan.status = "COMPLETED"
@@ -195,6 +198,10 @@ def scan_table(
 
             failed_scan.finished_at = utcnow()
         if failed_table:
+            if was_published:
+                from app.services.policies import unpublish_table
+
+                unpublish_table(failed_table)
             failed_table.status = "ERROR"
             failed_table.last_error = str(exc)[:2000]
         session.commit()
