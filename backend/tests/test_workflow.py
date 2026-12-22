@@ -133,10 +133,12 @@ def test_complete_security_workflow(client, database_url):
     assert analyst_rows.json()["total"] == 2
     assert analyst_rows.json()["items"][0]["full_name"].startswith("ref_")
 
-    from app.database import engine, runtime_engine
+    from app.database import SessionLocal, engine, runtime_engine
+    from app.services.policies import apply_user_context
 
-    with runtime_engine.begin() as connection:
-        connection.execute(text("SELECT set_config('sdms.current_user_id', '2', true)"))
+    with SessionLocal() as metadata, runtime_engine.begin() as connection:
+        assert connection.scalar(text(f"SELECT count(*) FROM sdms_secure.{view_name}")) == 0
+        apply_user_context(connection, metadata, operator["id"])
         assert connection.scalar(text(f"SELECT count(*) FROM sdms_secure.{view_name}")) == 4
         try:
             connection.execute(text("SELECT count(*) FROM demo.patients"))
@@ -154,7 +156,6 @@ def test_complete_security_workflow(client, database_url):
     assert audit.json()["total"] == 2
     assert {event["username"] for event in audit.json()["items"]} == {"operator", "analyst"}
 
-    from app.database import SessionLocal
     from app.models import AuditEvent
 
     with SessionLocal.begin() as session:

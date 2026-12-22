@@ -64,7 +64,7 @@ def table_rows(
     session: Session = Depends(get_db),
 ) -> RowsResponse:
     registered = accessible_table(session, table_id, user)
-    result = read_published_rows(registered, user, page, page_size)
+    result = read_published_rows(session, registered, user, page, page_size)
     categories = sorted(
         set(
             session.scalars(
