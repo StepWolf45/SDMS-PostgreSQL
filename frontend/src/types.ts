@@ -118,6 +118,19 @@ export interface RowsResponse {
   page_size: number;
 }
 
+export interface ConnectionResponse {
+  configured: true;
+  name: string;
+  host: string;
+  port: number;
+  database_name: string;
+  admin_username: string;
+  runtime_username: string;
+  sslmode: string;
+  status: string;
+  last_error: string | null;
+}
+
 export interface AuditEvent {
   id: number;
   occurred_at: string;

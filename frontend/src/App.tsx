@@ -6,6 +6,7 @@ import { Spinner } from './components/UI';
 import AdminTables from './pages/AdminTables';
 import AdminUsers from './pages/AdminUsers';
 import AuditPage from './pages/AuditPage';
+import ConnectionPage from './pages/ConnectionPage';
 import UserData from './pages/UserData';
 import type { AuthResponse } from './types';
 
@@ -44,6 +45,7 @@ export default function App() {
       {page === 'tables' && <AdminTables />}
       {page === 'users' && <AdminUsers />}
       {page === 'audit' && <AuditPage />}
+      {page === 'connection' && <ConnectionPage />}
       {page === 'data' && <UserData />}
     </Layout>
   );

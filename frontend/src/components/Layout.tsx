@@ -13,6 +13,7 @@ export default function Layout({ user, active, onNavigate, onLogout, children }:
   const links = user.system_role === 'ADMIN'
     ? [
         { id: 'tables', label: 'Таблицы', hint: 'Классификация и доступ' },
+        { id: 'connection', label: 'Подключение', hint: 'PostgreSQL-источник' },
         { id: 'users', label: 'Пользователи', hint: 'Учётные записи и роли' },
         { id: 'audit', label: 'Аудит', hint: 'Журнал событий' },
       ]
