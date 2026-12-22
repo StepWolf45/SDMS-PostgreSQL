@@ -225,10 +225,11 @@ def unpublish(
 @router.get("/tables/{table_id}/preview", response_model=RowsResponse)
 def preview(
     table_id: int,
+    request: Request,
     user_id: int = Query(),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
-    _: User = Depends(require_admin),
+    admin: User = Depends(require_admin),
     session: Session = Depends(get_db),
 ) -> RowsResponse:
     registered = get_table(session, table_id)
@@ -239,4 +240,19 @@ def preview(
         result = preview_rows(session, registered, target_user, page, page_size)
     except PolicyError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+    record_audit(
+        session,
+        request,
+        action="DATA_PREVIEW",
+        user=admin,
+        table_id=table_id,
+        object_type="TABLE",
+        object_id=str(table_id),
+        details={
+            "target_user_id": user_id,
+            "returned_rows": len(result["items"]),
+            "available_rows": result["total"],
+        },
+    )
+    session.commit()
     return RowsResponse.model_validate(result)
