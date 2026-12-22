@@ -3,6 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.audit import record_audit
+from app.connections import active_source_key
 from app.database import get_db
 from app.models import RegisteredTable, TableColumn, User
 from app.schemas import (
@@ -18,7 +19,11 @@ router = APIRouter(prefix="/api/data", tags=["data"])
 
 def accessible_table(session: Session, table_id: int, user: User) -> RegisteredTable:
     registered = session.get(RegisteredTable, table_id)
-    if registered is None or not has_table_access(session, registered, user):
+    if (
+        registered is None
+        or registered.source_key != active_source_key(session)
+        or not has_table_access(session, registered, user)
+    ):
         raise HTTPException(status_code=404, detail="Таблица недоступна")
     return registered
 
@@ -29,7 +34,10 @@ def list_tables(
 ) -> list[RegisteredTable]:
     tables = session.scalars(
         select(RegisteredTable)
-        .where(RegisteredTable.status == "PUBLISHED")
+        .where(
+            RegisteredTable.status == "PUBLISHED",
+            RegisteredTable.source_key == active_source_key(session),
+        )
         .order_by(RegisteredTable.display_name)
     ).all()
     return [table for table in tables if has_table_access(session, table, user)]

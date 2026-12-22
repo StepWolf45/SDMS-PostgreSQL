@@ -17,9 +17,27 @@ def database_url():
     name = f"sdms_test_{uuid4().hex[:12]}"
     with psycopg.connect(ADMIN_URL, autocommit=True) as connection:
         connection.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
-    base_url = ADMIN_URL.rsplit("/", 1)[0]
-    app_url = f"{base_url}/{name}".replace("postgresql://", "postgresql+psycopg://", 1)
-    runtime_url = app_url.replace("sdms_admin", "sdms_runtime", 1)
+    from sqlalchemy import URL, make_url
+
+    admin = make_url(ADMIN_URL)
+    app_url = URL.create(
+        "postgresql+psycopg",
+        username=admin.username,
+        password=admin.password,
+        host=admin.host,
+        port=admin.port,
+        database=name,
+        query=dict(admin.query),
+    ).render_as_string(hide_password=False)
+    runtime_url = URL.create(
+        "postgresql+psycopg",
+        username="sdms_runtime",
+        password=os.getenv("SDMS_TEST_RUNTIME_PASSWORD", "sdms_runtime"),
+        host=admin.host,
+        port=admin.port,
+        database=name,
+        query=dict(admin.query),
+    ).render_as_string(hide_password=False)
     os.environ["SDMS_DATABASE_URL"] = app_url
     os.environ["SDMS_RUNTIME_DATABASE_URL"] = runtime_url
     os.environ["SDMS_BOOTSTRAP_ADMIN_PASSWORD"] = "Admin123!"
