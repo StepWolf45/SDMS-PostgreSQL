@@ -243,3 +243,37 @@ class AuditListResponse(BaseModel):
 
 class ArchiveResponse(BaseModel):
     archived: int
+
+
+class ConnectionRequest(BaseModel):
+    name: str = Field(default="Внешняя PostgreSQL", min_length=2, max_length=200)
+    host: str = Field(min_length=1, max_length=255)
+    port: int = Field(default=5432, ge=1, le=65535)
+    database_name: str = Field(min_length=1, max_length=63)
+    admin_username: str = Field(min_length=1, max_length=64)
+    admin_password: str = Field(min_length=1, max_length=256)
+    runtime_password: str = Field(min_length=8, max_length=256)
+    sslmode: str = Field(
+        default="prefer",
+        pattern=r"^(disable|allow|prefer|require|verify-ca|verify-full)$",
+    )
+
+
+class ConnectionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    configured: bool = True
+    name: str
+    host: str
+    port: int
+    database_name: str
+    admin_username: str
+    runtime_username: str
+    sslmode: str
+    status: str
+    last_error: str | None
+
+
+class ConnectionTestResponse(BaseModel):
+    success: bool
+    version: str
