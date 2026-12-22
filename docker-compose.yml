@@ -1,0 +1,48 @@
+name: sdms
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sdms_admin
+      POSTGRES_PASSWORD: sdms_admin
+      POSTGRES_DB: sdms
+    ports:
+      - "55432:5432"
+    volumes:
+      - sdms_pgdata:/var/lib/postgresql/data
+      - ./db/demo.sql:/docker-entrypoint-initdb.d/01-demo.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sdms_admin -d sdms"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SDMS_DATABASE_URL: postgresql+psycopg://sdms_admin:sdms_admin@db:5432/sdms
+      SDMS_RUNTIME_DATABASE_URL: postgresql+psycopg://sdms_runtime:sdms_runtime@db:5432/sdms
+      SDMS_FRONTEND_DIST: /app/frontend_dist
+      SDMS_BOOTSTRAP_ADMIN_USERNAME: admin
+      SDMS_BOOTSTRAP_ADMIN_PASSWORD: Admin123!
+      SDMS_BOOTSTRAP_DEMO_USERS: "true"
+      SDMS_DEMO_USER_PASSWORD: Demo123!
+      SDMS_COOKIE_SECURE: "false"
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  sdms_pgdata:
