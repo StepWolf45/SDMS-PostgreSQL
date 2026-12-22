@@ -1,0 +1,12 @@
+.venv/
+.tools/
+.postgres-data/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.env
+frontend/node_modules/
+frontend/dist/
+coverage.xml
+htmlcov/
