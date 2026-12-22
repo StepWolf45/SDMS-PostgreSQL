@@ -1,0 +1,25 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="SDMS_", env_file=".env", extra="ignore")
+
+    app_name: str = "SDMS"
+    database_url: str = "postgresql+psycopg://sdms_admin@localhost:55432/sdms"
+    runtime_database_url: str = "postgresql+psycopg://sdms_runtime@localhost:55432/sdms"
+    frontend_origin: str = "http://localhost:5173"
+    session_cookie_name: str = "sdms_session"
+    session_ttl_hours: int = 12
+    cookie_secure: bool = False
+    bootstrap_admin_username: str = "admin"
+    bootstrap_admin_password: str = "Admin123!"
+    bootstrap_admin: bool = True
+    discovery_sample_size: int = 200
+    audit_retention_days: int = 90
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
