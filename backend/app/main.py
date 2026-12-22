@@ -9,7 +9,7 @@ from app import __version__
 from app.bootstrap import bootstrap
 from app.config import get_settings
 from app.database import engine
-from app.routers import auth, users
+from app.routers import auth, catalog, users
 
 settings = get_settings()
 
@@ -42,6 +42,7 @@ async def request_id(request: Request, call_next):
 
 app.include_router(auth.router)
 app.include_router(users.router)
+app.include_router(catalog.router)
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
