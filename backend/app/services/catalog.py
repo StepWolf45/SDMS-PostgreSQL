@@ -4,9 +4,11 @@ from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import MetaData, Table, inspect, select
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.connections import active_source_key, get_source_engines
 from app.database import engine
 from app.models import DiscoveryScan, RegisteredTable, ScanFinding, TableColumn, User
 from app.services.discovery import detect_column
@@ -23,10 +25,12 @@ def allowed_schema(schema: str) -> bool:
 
 
 def list_source_tables(session: Session) -> list[dict[str, Any]]:
-    inspector = inspect(engine)
+    inspector = inspect(get_source_engines(session).admin)
     registered = set(
         session.execute(
-            select(RegisteredTable.schema_name, RegisteredTable.table_name)
+            select(RegisteredTable.schema_name, RegisteredTable.table_name).where(
+                RegisteredTable.source_key == active_source_key(session)
+            )
         ).all()
     )
     result: list[dict[str, Any]] = []
@@ -44,8 +48,11 @@ def list_source_tables(session: Session) -> list[dict[str, Any]]:
     return result
 
 
-def read_columns(schema: str, table: str) -> list[dict[str, Any]]:
-    inspector = inspect(engine)
+def read_columns(
+    schema: str, table: str, source_engine: Engine | None = None
+) -> list[dict[str, Any]]:
+    source_engine = source_engine or engine
+    inspector = inspect(source_engine)
     if not allowed_schema(schema) or table not in inspector.get_table_names(schema=schema):
         raise CatalogError("Исходная таблица не найдена")
     primary_key = set(inspector.get_pk_constraint(table, schema=schema).get("constrained_columns") or [])
@@ -54,7 +61,7 @@ def read_columns(schema: str, table: str) -> list[dict[str, Any]]:
         columns.append(
             {
                 "name": column["name"],
-                "data_type": column["type"].as_generic().compile(dialect=engine.dialect),
+                "data_type": column["type"].as_generic().compile(dialect=source_engine.dialect),
                 "nullable": bool(column["nullable"]),
                 "primary_key": column["name"] in primary_key,
                 "ordinal_position": len(columns) + 1,
@@ -102,12 +109,14 @@ def sync_columns(
 def register_table(
     session: Session, user: User, schema: str, table: str, display_name: str | None
 ) -> RegisteredTable:
-    columns = read_columns(schema, table)
+    sources = get_source_engines(session)
+    columns = read_columns(schema, table, sources.admin)
     registered = RegisteredTable(
         schema_name=schema,
         table_name=table,
         display_name=(display_name or table).strip(),
         status="REGISTERED",
+        source_key=sources.source_key,
         view_name=f"table_{uuid4().hex[:24]}",
         schema_signature=schema_signature(columns),
         created_by=user.id,
@@ -122,6 +131,9 @@ def scan_table(
     session: Session, registered: RegisteredTable, user: User
 ) -> DiscoveryScan:
     settings = get_settings()
+    sources = get_source_engines(session)
+    if sources.source_key != registered.source_key:
+        raise CatalogError("Подключение источника таблицы не активно")
     was_published = registered.status == "PUBLISHED"
     scan = DiscoveryScan(
         table_id=registered.id,
@@ -134,16 +146,16 @@ def scan_table(
     session.add(scan)
     session.commit()
     try:
-        columns = read_columns(registered.schema_name, registered.table_name)
+        columns = read_columns(registered.schema_name, registered.table_name, sources.admin)
         signature = schema_signature(columns)
         synchronized = sync_columns(session, registered, columns)
         source = Table(
             registered.table_name,
             MetaData(),
             schema=registered.schema_name,
-            autoload_with=engine,
+            autoload_with=sources.admin,
         )
-        with engine.connect() as connection:
+        with sources.admin.connect() as connection:
             rows = connection.execute(select(source).limit(scan.sample_size)).mappings().all()
         for column in synchronized:
             findings = detect_column(
@@ -174,7 +186,7 @@ def scan_table(
         if was_published and registered.schema_signature != signature:
             from app.services.policies import unpublish_table
 
-            unpublish_table(registered)
+            unpublish_table(session, registered)
             registered.status = "SCANNED"
         elif was_published:
             registered.status = "PUBLISHED"
@@ -201,7 +213,7 @@ def scan_table(
             if was_published:
                 from app.services.policies import unpublish_table
 
-                unpublish_table(failed_table)
+                unpublish_table(session, failed_table)
             failed_table.status = "ERROR"
             failed_table.last_error = str(exc)[:2000]
         session.commit()

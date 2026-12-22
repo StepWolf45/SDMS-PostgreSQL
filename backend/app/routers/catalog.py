@@ -3,6 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.audit import record_audit
+from app.connections import active_source_key
 from app.database import get_db
 from app.models import DiscoveryScan, RegisteredTable, SensitivityType, TableColumn, User
 from app.schemas import (
@@ -28,7 +29,7 @@ router = APIRouter(prefix="/api/catalog", tags=["catalog"])
 
 def get_registered(session: Session, table_id: int) -> RegisteredTable:
     registered = session.get(RegisteredTable, table_id)
-    if registered is None:
+    if registered is None or registered.source_key != active_source_key(session):
         raise HTTPException(status_code=404, detail="Таблица не зарегистрирована")
     return registered
 
@@ -61,7 +62,11 @@ def sensitivity_types(
 def registered_tables(
     _: User = Depends(require_admin), session: Session = Depends(get_db)
 ) -> list[TableSummaryResponse]:
-    tables = session.scalars(select(RegisteredTable).order_by(RegisteredTable.id)).all()
+    tables = session.scalars(
+        select(RegisteredTable)
+        .where(RegisteredTable.source_key == active_source_key(session))
+        .order_by(RegisteredTable.id)
+    ).all()
     result = []
     for registered in tables:
         columns = active_columns(session, registered.id)
@@ -92,6 +97,7 @@ def register(
         select(RegisteredTable).where(
             RegisteredTable.schema_name == payload.schema_name,
             RegisteredTable.table_name == payload.table_name,
+            RegisteredTable.source_key == active_source_key(session),
         )
     )
     if duplicate:
@@ -201,7 +207,7 @@ def review(
     if registered.status == "PUBLISHED":
         from app.services.policies import unpublish_table
 
-        unpublish_table(registered)
+        unpublish_table(session, registered)
     if all(column.classification_status != "UNREVIEWED" for column in columns):
         registered.status = "CONFIGURED"
     else:

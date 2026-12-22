@@ -3,6 +3,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.audit import record_audit
+from app.connections import active_source_key, get_source_engines
 from app.database import get_db
 from app.models import (
     ColumnPolicy,
@@ -27,13 +28,14 @@ from app.services.policies import (
     publish_table,
     unpublish_table,
 )
+from app.services.target_sync import sync_target_metadata
 
 router = APIRouter(prefix="/api/policies", tags=["policies"])
 
 
 def get_table(session: Session, table_id: int) -> RegisteredTable:
     table = session.get(RegisteredTable, table_id)
-    if table is None:
+    if table is None or table.source_key != active_source_key(session):
         raise HTTPException(status_code=404, detail="Таблица не найдена")
     return table
 
@@ -122,7 +124,7 @@ def replace_policies(
     _: User = Depends(require_admin),
     session: Session = Depends(get_db),
 ) -> TablePoliciesResponse:
-    get_table(session, table_id)
+    registered = get_table(session, table_id)
     validate_policies(session, table_id, payload)
     for model in (TableAccess, ColumnPolicy, RowPolicy):
         session.execute(delete(model).where(model.table_id == table_id))
@@ -133,6 +135,8 @@ def replace_policies(
     for policy in payload.row_policies:
         session.add(RowPolicy(table_id=table_id, **policy.model_dump()))
     session.flush()
+    if registered.status == "PUBLISHED" and registered.source_key == "external":
+        sync_target_metadata(session, registered, get_source_engines(session).admin)
     record_audit(
         session,
         request,
@@ -208,7 +212,7 @@ def unpublish(
     session: Session = Depends(get_db),
 ) -> RegisteredTable:
     registered = get_table(session, table_id)
-    unpublish_table(registered)
+    unpublish_table(session, registered)
     record_audit(
         session,
         request,
