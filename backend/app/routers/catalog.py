@@ -198,8 +198,14 @@ def review(
         column.sensitivity_level = (
             decision.sensitivity_level or column.sensitivity_level or sensitivity.default_level
         )
+    if registered.status == "PUBLISHED":
+        from app.services.policies import unpublish_table
+
+        unpublish_table(registered)
     if all(column.classification_status != "UNREVIEWED" for column in columns):
         registered.status = "CONFIGURED"
+    else:
+        registered.status = "SCANNED"
     record_audit(
         session,
         request,

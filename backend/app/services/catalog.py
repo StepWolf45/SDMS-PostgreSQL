@@ -171,8 +171,10 @@ def scan_table(
                 column.detection_reason = best.reason if best else "Признаки чувствительных данных не обнаружены"
                 column.match_ratio = best.match_ratio if best else 0
         if registered.status == "PUBLISHED" and registered.schema_signature != signature:
-            registered.status = "CONFIGURED"
-            registered.published_at = None
+            from app.services.policies import unpublish_table
+
+            unpublish_table(registered)
+            registered.status = "SCANNED"
         elif registered.status != "PUBLISHED":
             registered.status = "SCANNED"
         registered.schema_signature = signature
