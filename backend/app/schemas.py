@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -147,3 +148,68 @@ class SensitivityTypeResponse(BaseModel):
     default_level: int
     default_mask_function: str
     default_mask_params: dict
+
+
+class TableAccessInput(BaseModel):
+    role_id: int | None = None
+    user_id: int | None = None
+    allowed: bool
+
+
+class ColumnPolicyInput(BaseModel):
+    column_id: int
+    role_id: int | None = None
+    user_id: int | None = None
+    access_mode: str = Field(pattern=r"^(ORIGINAL|MASK|HIDE)$")
+    mask_function: str | None = None
+    mask_params: dict[str, Any] = Field(default_factory=dict)
+
+
+class RowPolicyInput(BaseModel):
+    column_id: int | None = None
+    role_id: int | None = None
+    user_id: int | None = None
+    operator: str = Field(
+        pattern=r"^(ALL|EQ|NE|LT|LE|GT|GE|IN|IS_NULL|IS_NOT_NULL|CURRENT_USER)$"
+    )
+    value: Any = None
+
+
+class TablePoliciesRequest(BaseModel):
+    table_access: list[TableAccessInput] = Field(default_factory=list)
+    column_policies: list[ColumnPolicyInput] = Field(default_factory=list)
+    row_policies: list[RowPolicyInput] = Field(default_factory=list)
+
+
+class TableAccessResponse(TableAccessInput):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    table_id: int
+
+
+class ColumnPolicyResponse(ColumnPolicyInput):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    table_id: int
+
+
+class RowPolicyResponse(RowPolicyInput):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    table_id: int
+
+
+class TablePoliciesResponse(BaseModel):
+    table_access: list[TableAccessResponse]
+    column_policies: list[ColumnPolicyResponse]
+    row_policies: list[RowPolicyResponse]
+
+
+class RowsResponse(BaseModel):
+    items: list[dict[str, Any]]
+    total: int
+    page: int
+    page_size: int
