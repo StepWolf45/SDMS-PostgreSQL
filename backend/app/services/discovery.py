@@ -111,6 +111,9 @@ DETECTORS = (
 
 def detect_column(column_name: str, values: list[Any]) -> list[Detection]:
     prepared = [(index, str(value).strip()) for index, value in enumerate(values, 1) if value is not None and str(value).strip()]
+    organizational_column = re.search(
+        r"(?:^|_)(?:department|dept|unit|отдел|подраздел)(?:_|$)", column_name.lower()
+    ) is not None
     findings: list[Detection] = []
     for detector in DETECTORS:
         name_match = detector.matches_name(column_name)
@@ -133,7 +136,11 @@ def detect_column(column_name: str, values: list[Any]) -> list[Detection]:
             reason = "Совпадение имени столбца"
             if matched:
                 reason += f"; совпавших значений: {matched} из {sample_rows}"
-        elif matched and ratio >= detector.content_threshold:
+        elif (
+            matched
+            and ratio >= detector.content_threshold
+            and not (organizational_column and detector.sensitivity_code == "PHI")
+        ):
             confidence = min(
                 0.98,
                 0.45 + ratio * 0.5 + (0.08 if detector.validator else 0.0),
