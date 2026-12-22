@@ -1,9 +1,10 @@
 from pwdlib import PasswordHash
+from secrets import token_hex
 from sqlalchemy import select
 
 from app.config import get_settings
 from app.database import SessionLocal
-from app.models import DataRole, User
+from app.models import ContextKey, DataRole, User
 
 password_hash = PasswordHash.recommended()
 
@@ -11,6 +12,8 @@ password_hash = PasswordHash.recommended()
 def bootstrap() -> None:
     settings = get_settings()
     with SessionLocal.begin() as session:
+        if session.get(ContextKey, 1) is None:
+            session.add(ContextKey(id=1, secret=token_hex(32)))
         roles: dict[str, DataRole] = {}
         for name, description in (
             ("Оператор", "Работа с частично маскированными данными"),

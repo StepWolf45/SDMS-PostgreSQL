@@ -31,6 +31,13 @@ class TimestampMixin:
     )
 
 
+class ContextKey(Base):
+    __tablename__ = "context_keys"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    secret: Mapped[str] = mapped_column(String(64))
+
+
 class User(TimestampMixin, Base):
     __tablename__ = "users"
     __table_args__ = (

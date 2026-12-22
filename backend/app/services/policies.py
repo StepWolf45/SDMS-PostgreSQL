@@ -1,10 +1,13 @@
+import hashlib
+import hmac
+from secrets import token_hex
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import Connection, select, text
 from sqlalchemy.orm import Session
 
 from app.database import engine, runtime_engine
-from app.models import RegisteredTable, TableAccess, TableColumn, User, utcnow
+from app.models import ContextKey, RegisteredTable, TableAccess, TableColumn, User, utcnow
 from app.services.catalog import read_columns, schema_signature
 
 MASK_FUNCTIONS = {
@@ -140,19 +143,36 @@ def unpublish_table(registered: RegisteredTable) -> None:
     registered.published_at = None
 
 
+def apply_user_context(
+    connection: Connection, session: Session, user_id: int
+) -> None:
+    key = session.get(ContextKey, 1)
+    if key is None:
+        raise PolicyError("Ключ контекста пользователя не инициализирован")
+    nonce = token_hex(16)
+    signature = hmac.new(
+        key.secret.encode("utf-8"), f"{user_id}:{nonce}".encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+    connection.execute(
+        text(
+            "SELECT set_config('sdms.current_user_id', :user_id, true), "
+            "set_config('sdms.context_nonce', :nonce, true), "
+            "set_config('sdms.context_signature', :signature, true)"
+        ),
+        {"user_id": str(user_id), "nonce": nonce, "signature": signature},
+    )
+
+
 def read_published_rows(
-    registered: RegisteredTable, user: User, page: int, page_size: int
+    session: Session, registered: RegisteredTable, user: User, page: int, page_size: int
 ) -> dict[str, Any]:
     offset = (page - 1) * page_size
     view = qualified(registered.view_schema, registered.view_name)
     with runtime_engine.begin() as connection:
-        connection.execute(
-            text("SELECT set_config('sdms.current_user_id', :user_id, true)"),
-            {"user_id": str(user.id)},
-        )
+        apply_user_context(connection, session, user.id)
         total = connection.scalar(text(f"SELECT count(*) FROM {view}")) or 0
         rows = connection.execute(
-            text(f"SELECT * FROM {view} LIMIT :limit OFFSET :offset"),
+            text(f"SELECT * FROM {view} ORDER BY 1 LIMIT :limit OFFSET :offset"),
             {"limit": page_size, "offset": offset},
         ).mappings().all()
     return {"items": [dict(row) for row in rows], "total": total, "page": page, "page_size": page_size}
@@ -185,15 +205,12 @@ def preview_rows(
     predicate = f"sdms.row_matches_policies({registered.id}, to_jsonb(sdms_source))"
     offset = (page - 1) * page_size
     with engine.begin() as connection:
-        connection.execute(
-            text("SELECT set_config('sdms.current_user_id', :user_id, true)"),
-            {"user_id": str(target_user.id)},
-        )
+        apply_user_context(connection, session, target_user.id)
         total = connection.scalar(text(f"SELECT count(*) FROM {source} AS sdms_source WHERE {predicate}")) or 0
         rows = connection.execute(
             text(
                 f"SELECT {', '.join(expressions)} FROM {source} AS sdms_source WHERE {predicate} "
-                "LIMIT :limit OFFSET :offset"
+                "ORDER BY 1 LIMIT :limit OFFSET :offset"
             ),
             {"limit": page_size, "offset": offset},
         ).mappings().all()
