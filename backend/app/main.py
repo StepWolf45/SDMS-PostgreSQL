@@ -13,6 +13,7 @@ from app.bootstrap import bootstrap
 from app.config import get_settings
 from app.database import engine
 from app.routers import audit, auth, catalog, data, policies, users
+from app.routers import connections as connection_router
 
 settings = get_settings()
 
@@ -49,6 +50,7 @@ app.include_router(catalog.router)
 app.include_router(policies.router)
 app.include_router(data.router)
 app.include_router(audit.router)
+app.include_router(connection_router.router)
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
