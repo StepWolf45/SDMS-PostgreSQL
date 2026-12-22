@@ -1,8 +1,11 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app import __version__
@@ -55,3 +58,22 @@ def health() -> dict[str, str]:
     except Exception as exc:
         raise HTTPException(status_code=503, detail="База данных недоступна") from exc
     return {"status": "ok", "version": __version__, "database": "connected"}
+
+
+frontend_dist = (
+    Path(settings.frontend_dist)
+    if settings.frontend_dist
+    else Path(__file__).resolve().parents[2] / "frontend" / "dist"
+)
+if frontend_dist.is_dir():
+    app.mount("/assets", StaticFiles(directory=frontend_dist / "assets"), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def frontend(full_path: str) -> FileResponse:
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="API-метод не найден")
+        return FileResponse(frontend_dist / "index.html")
+else:
+    @app.get("/", include_in_schema=False)
+    def root() -> dict[str, str]:
+        return {"name": settings.app_name, "version": __version__, "health": "/api/health"}

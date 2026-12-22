@@ -80,6 +80,8 @@ export default function AdminTables() {
     ]);
     setSummaries(tableData);
     setSources(sourceData);
+    const firstSource = sourceData.find((item) => !item.registered);
+    setSourceChoice(firstSource ? `${firstSource.schema_name}|${firstSource.table_name}` : '');
   }
 
   function reviewFromDetail(value: TableDetail): Review {

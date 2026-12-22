@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     demo_user_password: str = "Demo123!"
     discovery_sample_size: int = 200
     audit_retention_days: int = 90
+    frontend_dist: str | None = None
 
 
 @lru_cache
