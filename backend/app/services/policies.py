@@ -110,7 +110,7 @@ def publish_table(session: Session, registered: RegisteredTable) -> None:
     connection.execute(
         text(
             f"CREATE POLICY sdms_access ON {source} FOR SELECT TO sdms_view_owner "
-            f"USING (sdms.row_allowed({registered.id}, to_jsonb({source})))"
+            f"USING (sdms.row_allowed({registered.id}, to_jsonb({quoted(registered.table_name)})))"
         )
     )
     expressions = []
@@ -182,17 +182,17 @@ def preview_rows(
             expressions.append(f"sdms.mask_column({column.id}, {name}::text) AS {name}")
         else:
             expressions.append(name)
-    predicate = f"sdms.row_matches_policies({registered.id}, to_jsonb({source}))"
+    predicate = f"sdms.row_matches_policies({registered.id}, to_jsonb(sdms_source))"
     offset = (page - 1) * page_size
     with engine.begin() as connection:
         connection.execute(
             text("SELECT set_config('sdms.current_user_id', :user_id, true)"),
             {"user_id": str(target_user.id)},
         )
-        total = connection.scalar(text(f"SELECT count(*) FROM {source} WHERE {predicate}")) or 0
+        total = connection.scalar(text(f"SELECT count(*) FROM {source} AS sdms_source WHERE {predicate}")) or 0
         rows = connection.execute(
             text(
-                f"SELECT {', '.join(expressions)} FROM {source} WHERE {predicate} "
+                f"SELECT {', '.join(expressions)} FROM {source} AS sdms_source WHERE {predicate} "
                 "LIMIT :limit OFFSET :offset"
             ),
             {"limit": page_size, "offset": offset},
