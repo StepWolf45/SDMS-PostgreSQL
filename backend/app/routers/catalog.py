@@ -23,6 +23,7 @@ from app.services.catalog import (
     register_table,
     scan_table,
 )
+from app.services.policies import delete_table_artifacts
 
 router = APIRouter(prefix="/api/catalog", tags=["catalog"])
 
@@ -124,6 +125,29 @@ def register(
     )
     session.commit()
     return registered
+
+
+@router.delete("/tables/{table_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_registration(
+    table_id: int,
+    request: Request,
+    context=Depends(require_csrf),
+    _: User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> None:
+    registered = get_registered(session, table_id)
+    delete_table_artifacts(session, registered)
+    record_audit(
+        session,
+        request,
+        action="TABLE_DELETE",
+        user=context.user,
+        table_id=registered.id,
+        object_type="TABLE",
+        object_id=str(registered.id),
+        details={"schema": registered.schema_name, "table": registered.table_name},
+    )
+    session.commit()
 
 
 @router.get("/tables/{table_id}", response_model=TableDetailResponse)

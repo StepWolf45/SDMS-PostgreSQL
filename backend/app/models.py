@@ -109,7 +109,7 @@ class RegisteredTable(TimestampMixin, Base):
         UniqueConstraint("source_key", "schema_name", "table_name", name="uq_registered_tables_source_schema_table"),
         Index("ix_registered_tables_source_key", "source_key"),
         CheckConstraint(
-            "status IN ('REGISTERED', 'SCANNING', 'SCANNED', 'CONFIGURED', 'PUBLISHED', 'ERROR')",
+            "status IN ('REGISTERED', 'SCANNING', 'SCANNED', 'CONFIGURED', 'PUBLISHED', 'ERROR', 'DELETED')",
             name="status",
         ),
     )

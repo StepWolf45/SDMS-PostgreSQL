@@ -188,6 +188,31 @@ def context_secret(
     return key.secret
 
 
+def delete_table_artifacts(session: Session, registered: RegisteredTable) -> None:
+    sources = sources_for_table(session, registered)
+    source = qualified(registered.schema_name, registered.table_name)
+    view = qualified(registered.view_schema, registered.view_name)
+    with ddl_connection(session, registered) as connection:
+        connection.execute(text(f"DROP VIEW IF EXISTS {view}"))
+        connection.execute(text(f"DROP POLICY IF EXISTS sdms_access ON {source}"))
+        connection.execute(text(f"REVOKE SELECT ON {source} FROM sdms_view_owner"))
+        connection.execute(text(f"REVOKE ALL ON {source} FROM sdms_runtime"))
+        remaining_policies = connection.scalar(
+            text("SELECT count(*) FROM pg_policy WHERE polrelid = to_regclass(:source)"),
+            {"source": source},
+        )
+        if not remaining_policies:
+            connection.execute(text(f"ALTER TABLE {source} NO FORCE ROW LEVEL SECURITY"))
+            connection.execute(text(f"ALTER TABLE {source} DISABLE ROW LEVEL SECURITY"))
+    registered.status = "DELETED"
+    registered.source_key = "deleted"
+    registered.published_at = None
+    registered.last_error = None
+    session.flush()
+    if sources.source_key != "default":
+        sync_target_metadata(session, registered, sources.admin)
+
+
 def apply_user_context(
     connection: Connection, session: Session, user_id: int, secret: str | None = None
 ) -> None:
