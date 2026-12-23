@@ -189,3 +189,46 @@ def test_complete_security_workflow(client, database_url):
             pass
         else:
             raise AssertionError("Unpublished view remained accessible")
+
+    admin = login(client, "admin", "Admin123!")
+    headers = {"X-CSRF-Token": admin["csrf_token"]}
+    detail = client.get(f"/api/catalog/tables/{table_id}").json()
+    decisions = [
+        {
+            "column_id": column["id"],
+            "classification_status": column["classification_status"] if column["column_name"] != "late_note" else "NOT_SENSITIVE",
+            "sensitivity_code": column["sensitivity_code"] if column["column_name"] != "late_note" else None,
+            "sensitivity_level": column["sensitivity_level"] if column["column_name"] != "late_note" else 0,
+        }
+        for column in detail["columns"]
+    ]
+    assert client.post(
+        f"/api/catalog/tables/{table_id}/review", headers=headers, json={"decisions": decisions}
+    ).status_code == 200
+    assert client.post(f"/api/policies/tables/{table_id}/publish", headers=headers).status_code == 200
+    deleted = client.delete(f"/api/catalog/tables/{table_id}", headers=headers)
+    assert deleted.status_code == 204, deleted.text
+    assert client.get("/api/catalog/tables").json() == []
+    login(client, "operator", "Demo123!")
+    assert client.get("/api/data/tables").json() == []
+
+    admin = login(client, "admin", "Admin123!")
+    headers = {"X-CSRF-Token": admin["csrf_token"]}
+    deletion_audit = client.get(
+        "/api/audit", params={"table_id": table_id, "action": "TABLE_DELETE"}
+    )
+    assert deletion_audit.status_code == 200
+    assert deletion_audit.json()["total"] == 1
+    assert deletion_audit.json()["items"][0]["table_name"] == "Пациенты"
+    with engine.connect() as connection:
+        rls_state = connection.execute(
+            text("SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'demo.patients'::regclass")
+        ).one()
+    assert rls_state == (False, False)
+    registered_again = client.post(
+        "/api/catalog/tables",
+        headers=headers,
+        json={"schema_name": "demo", "table_name": "patients", "display_name": "Пациенты повторно"},
+    )
+    assert registered_again.status_code == 201, registered_again.text
+    assert registered_again.json()["id"] != table_id

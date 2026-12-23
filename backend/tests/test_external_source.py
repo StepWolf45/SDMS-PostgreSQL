@@ -150,6 +150,15 @@ def test_external_postgresql_connection(client, database_url):
         assert rows.json()["items"][0]["card_number"].startswith("****")
 
         admin_auth = login(client)
+        deleted = client.delete(
+            f"/api/catalog/tables/{table_id}",
+            headers={"X-CSRF-Token": admin_auth["csrf_token"]},
+        )
+        assert deleted.status_code == 204, deleted.text
+        login(client, "operator", "Demo123!")
+        assert client.get("/api/data/tables").json() == []
+
+        admin_auth = login(client)
         disconnected = client.delete(
             "/api/admin/connection",
             headers={"X-CSRF-Token": admin_auth["csrf_token"]},
