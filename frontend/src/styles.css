@@ -149,6 +149,7 @@ label { display: grid; gap: 7px; color: #415766; font-size: 13px; font-weight: 6
 .table-configurator, .user-table-panel { min-width: 0; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 22px; }
 .config-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 15px; }
 .config-header h2 { margin-bottom: 0; }
+.config-header-actions { display: flex; align-items: center; gap: 10px; }
 .config-tabs { display: flex; gap: 2px; margin: 20px -22px 22px; padding: 0 22px; border-bottom: 1px solid var(--border); overflow-x: auto; }
 .config-tabs button { border: 0; border-bottom: 2px solid transparent; background: transparent; color: #758791; padding: 11px 15px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .config-tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }

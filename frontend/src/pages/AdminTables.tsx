@@ -209,6 +209,29 @@ export default function AdminTables() {
     }
   }
 
+  async function deleteTable() {
+    if (!detail) return;
+    const approved = window.confirm(
+      `Удалить регистрацию «${detail.table.display_name}»? Публикация, маскирующее представление и RLS-политика SDMS будут удалены. Исходная таблица и её данные останутся в PostgreSQL.`,
+    );
+    if (!approved) return;
+    setWorking(true);
+    setError('');
+    try {
+      await api(`/api/catalog/tables/${detail.table.id}`, { method: 'DELETE' });
+      setDetail(null);
+      setPolicies(emptyPolicies);
+      setReview({});
+      setPreview(null);
+      await refreshSourcesAndTables();
+      setNotice('Регистрация таблицы удалена. События сохранены в аудите.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Ошибка удаления таблицы');
+    } finally {
+      setWorking(false);
+    }
+  }
+
   if (loading) return <div className="page-loading"><Spinner /></div>;
   return (
     <div className="page">
@@ -237,7 +260,7 @@ export default function AdminTables() {
         <div className="table-configurator">
           {!detail ? <EmptyState title="Выберите таблицу" text="Здесь появится мастер настройки безопасности" /> : (
             <>
-              <div className="config-header"><div><span className="eyebrow">{detail.table.schema_name}.{detail.table.table_name}</span><h2>{detail.table.display_name}</h2></div><StatusBadge status={detail.table.status} /></div>
+              <div className="config-header"><div><span className="eyebrow">{detail.table.schema_name}.{detail.table.table_name}</span><h2>{detail.table.display_name}</h2></div><div className="config-header-actions"><StatusBadge status={detail.table.status} /><button className="danger-button" disabled={working} onClick={() => void deleteTable()}>Удалить таблицу</button></div></div>
               {detail.table.last_error && <Notice type="error">{detail.table.last_error}</Notice>}
               <div className="config-tabs">
                 <button className={tab === 'classification' ? 'active' : ''} onClick={() => setTab('classification')}>1. Классификация</button>

@@ -7,7 +7,7 @@ const actionNames: Record<string, string> = {
   AUTH_LOGIN: 'Вход', AUTH_LOGOUT: 'Выход', TABLE_REGISTER: 'Регистрация таблицы',
   TABLE_SCAN: 'Сканирование', CLASSIFICATION_REVIEW: 'Проверка классификации',
   POLICIES_UPDATE: 'Изменение политик', TABLE_PUBLISH: 'Публикация',
-  TABLE_UNPUBLISH: 'Отключение публикации', DATA_READ: 'Чтение данных',
+  TABLE_UNPUBLISH: 'Отключение публикации', TABLE_DELETE: 'Удаление таблицы', DATA_READ: 'Чтение данных',
   DATA_PREVIEW: 'Предпросмотр', USER_CREATE: 'Создание пользователя',
   USER_UPDATE: 'Изменение пользователя', ROLE_CREATE: 'Создание роли', AUDIT_ARCHIVE: 'Архивация аудита',
 };

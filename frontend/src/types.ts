@@ -24,7 +24,7 @@ export interface RegisteredTable {
   schema_name: string;
   table_name: string;
   display_name: string;
-  status: 'REGISTERED' | 'SCANNING' | 'SCANNED' | 'CONFIGURED' | 'PUBLISHED' | 'ERROR';
+  status: 'REGISTERED' | 'SCANNING' | 'SCANNED' | 'CONFIGURED' | 'PUBLISHED' | 'ERROR' | 'DELETED';
   view_schema: string;
   view_name: string;
   published_at: string | null;
