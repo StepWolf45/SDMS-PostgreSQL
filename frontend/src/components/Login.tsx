@@ -40,7 +40,7 @@ export default function Login({ onLogin }: { onLogin: (auth: AuthResponse) => vo
         <div className="intro-content">
           <span className="eyebrow">DATA CLASSIFICATION & MASKING</span>
           <h1>Данные доступны.<br />Лишнее — скрыто.</h1>
-          <p>Единая система классификации, динамической маскировки и контроля доступа для PostgreSQL.</p>
+          <p>Единая система классификации чувствительных данных разных типов, динамической маскировки и контроля доступа для PostgreSQL.</p>
           <div className="feature-list">
             <div><span>01</span><p><strong>Обнаружение</strong>Автоматический анализ столбцов и содержимого</p></div>
             <div><span>02</span><p><strong>Разграничение</strong>Политики для ролей, пользователей и строк</p></div>
