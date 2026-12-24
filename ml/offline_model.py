@@ -162,6 +162,17 @@ class OfflineTfidfClassifier:
             weights=self.weights,
             bias=self.bias,
         )
+        inference_artifact = {
+            "vocabulary": list(self.vocabulary.keys()),
+            "idf": self.idf.tolist(),
+            "weights": self.weights.tolist(),
+            "bias": self.bias.tolist(),
+            "accept_threshold": self.accept_threshold,
+        }
+        (directory / "inference_model.json").write_text(
+            json.dumps(inference_artifact, ensure_ascii=False, separators=(",", ":")) + "\n",
+            encoding="utf-8",
+        )
         (directory / "model.json").write_text(
             json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )

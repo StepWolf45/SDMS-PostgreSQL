@@ -1,6 +1,5 @@
 import logging
 import re
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -18,10 +17,7 @@ def get_ml_detector():
         return None
     if _ml_detector is None:
         try:
-            project_root = Path(__file__).resolve().parents[3]
-            if str(project_root) not in sys.path:
-                sys.path.insert(0, str(project_root))
-            from ml.offline_model import OfflineTfidfClassifier
+            from app.services.ml_inference import PurePythonMlDetector
 
             configured = Path(get_settings().ml_model_path)
             candidates = [configured] if configured.is_absolute() else [
@@ -29,7 +25,7 @@ def get_ml_detector():
                 Path(__file__).resolve().parents[2] / configured,
             ]
             model_path = next(path for path in candidates if path.exists())
-            _ml_detector = OfflineTfidfClassifier.load(model_path)
+            _ml_detector = PurePythonMlDetector.load(model_path)
         except Exception as exc:
             _ml_load_failed = True
             logger.warning("ML detector is unavailable: %s", exc)

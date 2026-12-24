@@ -17,6 +17,7 @@ COPY backend/app ./app
 COPY backend/alembic ./alembic
 COPY backend/alembic.ini ./
 RUN pip install --no-cache-dir .
+COPY ml/artifacts/offline-softmax-v1/inference_model.json /app/ml/artifacts/offline-softmax-v1/inference_model.json
 COPY --from=frontend-build /build/dist /app/frontend_dist
 EXPOSE 8000
 CMD ["sh", "-c", "alembic -c alembic.ini upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
