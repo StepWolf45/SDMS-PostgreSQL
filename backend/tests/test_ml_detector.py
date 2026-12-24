@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,3 +29,16 @@ def test_ml_detection_is_optional():
         assert findings[0].sensitivity_code == "PII"
     finally:
         settings.ml_enabled = False
+
+
+def test_ml_detection_receives_postgresql_type(monkeypatch):
+    texts = []
+    detector = SimpleNamespace(
+        predict=lambda text: texts.append(text) or SimpleNamespace(label="NOT_SENSITIVE")
+    )
+    monkeypatch.setattr("app.services.discovery.get_ml_detector", lambda: detector)
+
+    detect_column("release_year", [2006], "film", "year")
+
+    assert len(texts) == 1
+    assert "[TYPE] year" in texts[0]

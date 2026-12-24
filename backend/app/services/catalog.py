@@ -162,6 +162,7 @@ def scan_table(
                 column.column_name,
                 [row[column.column_name] for row in rows],
                 registered.table_name,
+                column.data_type,
             )
             for finding in findings:
                 session.add(

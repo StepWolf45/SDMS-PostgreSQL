@@ -61,13 +61,13 @@ class Detection:
     row_numbers: list[int]
 
 
-def ml_detection(column_name: str, values: list[Any], table_name: str = "") -> Detection | None:
+def ml_detection(column_name: str, values: list[Any], table_name: str = "", data_type: str = "text") -> Detection | None:
     detector = get_ml_detector()
     if detector is None:
         return None
     text = (
         f"[TABLE] {table_name or 'table'} [COLUMN] {column_name} "
-        f"[TYPE] text [VALUES] {' | '.join(str(value) for value in values if value is not None)}"
+        f"[TYPE] {data_type or 'text'} [VALUES] {' | '.join(str(value) for value in values if value is not None)}"
     )
     prediction = detector.predict(text)
     if prediction.label == "NOT_SENSITIVE":
@@ -167,7 +167,7 @@ DETECTORS = (
 )
 
 
-def detect_column(column_name: str, values: list[Any], table_name: str = "") -> list[Detection]:
+def detect_column(column_name: str, values: list[Any], table_name: str = "", data_type: str = "text") -> list[Detection]:
     prepared = [(index, str(value).strip()) for index, value in enumerate(values, 1) if value is not None and str(value).strip()]
     organizational_column = re.search(
         r"(?:^|_)(?:department|dept|unit|отдел|подраздел)(?:_|$)", column_name.lower()
@@ -219,7 +219,7 @@ def detect_column(column_name: str, values: list[Any], table_name: str = "") -> 
                 row_numbers=matched_rows[:20],
             )
         )
-    ml_result = ml_detection(column_name, values, table_name)
+    ml_result = ml_detection(column_name, values, table_name, data_type)
     if ml_result is not None:
         findings.append(ml_result)
     return sorted(findings, key=lambda item: (item.confidence, item.level), reverse=True)
