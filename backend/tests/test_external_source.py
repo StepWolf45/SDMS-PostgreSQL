@@ -158,6 +158,17 @@ def test_external_postgresql_connection(client, database_url):
             headers={"X-CSRF-Token": admin_auth["csrf_token"]},
         )
         assert deleted.status_code == 204, deleted.text
+        admin_headers = {"X-CSRF-Token": admin_auth["csrf_token"]}
+        re_registered = client.post(
+            "/api/catalog/tables",
+            headers=admin_headers,
+            json={"schema_name": "public", "table_name": "clients", "display_name": "Внешние клиенты"},
+        )
+        assert re_registered.status_code == 201, re_registered.text
+        deleted_again = client.delete(
+            f"/api/catalog/tables/{re_registered.json()['id']}", headers=admin_headers
+        )
+        assert deleted_again.status_code == 204, deleted_again.text
         login(client, "operator", "Demo123!")
         assert client.get("/api/data/tables").json() == []
 

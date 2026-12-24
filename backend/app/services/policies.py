@@ -205,7 +205,7 @@ def delete_table_artifacts(session: Session, registered: RegisteredTable) -> Non
             connection.execute(text(f"ALTER TABLE {source} NO FORCE ROW LEVEL SECURITY"))
             connection.execute(text(f"ALTER TABLE {source} DISABLE ROW LEVEL SECURITY"))
     registered.status = "DELETED"
-    registered.source_key = "deleted"
+    registered.source_key = f"deleted:{registered.id}"
     registered.published_at = None
     registered.last_error = None
     session.flush()

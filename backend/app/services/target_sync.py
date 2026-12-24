@@ -122,7 +122,7 @@ def sync_target_metadata(
                     "published_at": registered.published_at,
                     "last_error": registered.last_error,
                     "created_by": registered.created_by,
-                    "source_key": "default",
+                    "source_key": registered.source_key if registered.status == "DELETED" else "default",
                     "created_at": registered.created_at,
                     "updated_at": registered.updated_at,
                 }
