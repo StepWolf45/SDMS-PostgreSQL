@@ -153,6 +153,28 @@ def test_external_postgresql_connection(client, database_url):
         assert rows.json()["items"][0]["card_number"].startswith("****")
 
         admin_auth = login(client)
+        direct_access = client.post(
+            f"/api/admin/users/{operator['id']}/database-access",
+            headers={"X-CSRF-Token": admin_auth["csrf_token"]},
+        )
+        assert direct_access.status_code == 200, direct_access.text
+        credentials = direct_access.json()
+        assert any(view["view_name"] == published.json()["view_name"] for view in credentials["views"])
+        direct_url = make_url(external_url).set(
+            username=credentials["role_name"], password=credentials["password"]
+        )
+        with psycopg.connect(direct_url.render_as_string(hide_password=False)) as connection:
+            direct_row = connection.execute(
+                sql.SQL(
+                    "SELECT session_user, sdms.current_user_id(), email, card_number "
+                    "FROM sdms_secure.{} ORDER BY id LIMIT 1"
+                ).format(sql.Identifier(published.json()["view_name"]))
+            ).fetchone()
+        assert direct_row[0] == credentials["role_name"]
+        assert direct_row[1] == operator["id"]
+        assert direct_row[2] == "ivan@example.test"
+        assert direct_row[3].startswith("****")
+
         deleted = client.delete(
             f"/api/catalog/tables/{table_id}",
             headers={"X-CSRF-Token": admin_auth["csrf_token"]},
