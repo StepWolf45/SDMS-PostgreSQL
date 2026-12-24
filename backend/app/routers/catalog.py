@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.audit import record_audit
 from app.connections import active_source_key
 from app.database import get_db
-from app.models import DiscoveryScan, RegisteredTable, SensitivityType, TableColumn, User
+from app.models import ColumnPolicy, DiscoveryScan, RegisteredTable, SensitivityType, TableColumn, User
 from app.schemas import (
     ClassificationReviewRequest,
     DiscoveryScanResponse,
@@ -218,6 +218,7 @@ def review(
             column.classification_status = "NOT_SENSITIVE"
             column.sensitivity_code = None
             column.sensitivity_level = 0
+            session.execute(delete(ColumnPolicy).where(ColumnPolicy.column_id == column.id))
             continue
         code = decision.sensitivity_code or column.sensitivity_code
         sensitivity = session.get(SensitivityType, code) if code else None

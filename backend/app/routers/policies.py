@@ -110,7 +110,15 @@ def get_policies(
     get_table(session, table_id)
     return TablePoliciesResponse(
         table_access=list(session.scalars(select(TableAccess).where(TableAccess.table_id == table_id)).all()),
-        column_policies=list(session.scalars(select(ColumnPolicy).where(ColumnPolicy.table_id == table_id)).all()),
+        column_policies=list(session.scalars(select(ColumnPolicy).where(
+            ColumnPolicy.table_id == table_id,
+            ColumnPolicy.column_id.in_(
+                select(TableColumn.id).where(
+                    TableColumn.table_id == table_id,
+                    TableColumn.sensitivity_code.is_not(None),
+                )
+            ),
+        )).all()),
         row_policies=list(session.scalars(select(RowPolicy).where(RowPolicy.table_id == table_id)).all()),
     )
 
@@ -154,7 +162,15 @@ def replace_policies(
     session.commit()
     return TablePoliciesResponse(
         table_access=list(session.scalars(select(TableAccess).where(TableAccess.table_id == table_id)).all()),
-        column_policies=list(session.scalars(select(ColumnPolicy).where(ColumnPolicy.table_id == table_id)).all()),
+        column_policies=list(session.scalars(select(ColumnPolicy).where(
+            ColumnPolicy.table_id == table_id,
+            ColumnPolicy.column_id.in_(
+                select(TableColumn.id).where(
+                    TableColumn.table_id == table_id,
+                    TableColumn.sensitivity_code.is_not(None),
+                )
+            ),
+        )).all()),
         row_policies=list(session.scalars(select(RowPolicy).where(RowPolicy.table_id == table_id)).all()),
     )
 

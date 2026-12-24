@@ -232,3 +232,53 @@ def test_complete_security_workflow(client, database_url):
     )
     assert registered_again.status_code == 201, registered_again.text
     assert registered_again.json()["id"] != table_id
+
+    new_table_id = registered_again.json()["id"]
+    assert client.post(f"/api/catalog/tables/{new_table_id}/scan", headers=headers).status_code == 200
+    detail = client.get(f"/api/catalog/tables/{new_table_id}").json()
+    columns = detail["columns"]
+    decisions = [
+        {
+            "column_id": column["id"],
+            "classification_status": "CONFIRMED" if column["column_name"] != "department" and column["sensitivity_code"] else "NOT_SENSITIVE",
+            "sensitivity_code": column["sensitivity_code"] if column["column_name"] != "department" else None,
+            "sensitivity_level": column["sensitivity_level"] if column["column_name"] != "department" and column["sensitivity_code"] else 0,
+        }
+        for column in columns
+    ]
+    assert client.post(
+        f"/api/catalog/tables/{new_table_id}/review", headers=headers, json={"decisions": decisions}
+    ).status_code == 200
+    by_name = {column["column_name"]: column for column in columns}
+    payload = {
+        "table_access": [{"role_id": operator["data_role_id"], "user_id": None, "allowed": True}],
+        "column_policies": [{
+            "column_id": by_name["email"]["id"],
+            "role_id": operator["data_role_id"],
+            "user_id": None,
+            "access_mode": "MASK",
+            "mask_function": "EMAIL",
+            "mask_params": {},
+        }],
+        "row_policies": [{"column_id": None, "role_id": operator["data_role_id"], "user_id": None, "operator": "ALL", "value": None}],
+    }
+    assert client.put(f"/api/policies/tables/{new_table_id}", headers=headers, json=payload).status_code == 200
+    decisions = [
+        {
+            **decision,
+            "classification_status": "NOT_SENSITIVE" if decision["column_id"] == by_name["email"]["id"] else decision["classification_status"],
+            "sensitivity_code": None if decision["column_id"] == by_name["email"]["id"] else decision["sensitivity_code"],
+            "sensitivity_level": 0 if decision["column_id"] == by_name["email"]["id"] else decision["sensitivity_level"],
+        }
+        for decision in decisions
+    ]
+    assert client.post(
+        f"/api/catalog/tables/{new_table_id}/review", headers=headers, json={"decisions": decisions}
+    ).status_code == 200
+    from app.models import ColumnPolicy
+
+    with SessionLocal() as session:
+        assert session.query(ColumnPolicy).filter_by(table_id=new_table_id).count() == 0
+    assert client.get(f"/api/policies/tables/{new_table_id}").json()["column_policies"] == []
+    payload["column_policies"] = []
+    assert client.put(f"/api/policies/tables/{new_table_id}", headers=headers, json=payload).status_code == 200
