@@ -9,6 +9,18 @@ TOKEN_PATTERN = re.compile(r"[A-Za-zА-Яа-яЁё0-9_@$./:+-]+", re.UNICODE)
 LABELS = ["PII", "PHI", "FIN", "AUTH", "NOT_SENSITIVE"]
 
 
+def serialize_ml_value(value):
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return f"<binary:{len(value)} bytes>"
+    if hasattr(value, "isoformat"):
+        text = value.isoformat()
+    elif isinstance(value, (list, dict)):
+        text = json.dumps(value, ensure_ascii=False, default=str)
+    else:
+        text = str(value)
+    return " ".join(text.split())[:500]
+
+
 @dataclass(frozen=True)
 class PureMlPrediction:
     label: str

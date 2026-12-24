@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from app.config import get_settings
+from app.services.ml_inference import serialize_ml_value
 
 logger = logging.getLogger(__name__)
 _ml_detector = None
@@ -65,9 +66,10 @@ def ml_detection(column_name: str, values: list[Any], table_name: str = "", data
     detector = get_ml_detector()
     if detector is None:
         return None
+    sample_values = [serialize_ml_value(value) for value in values if value is not None][:3]
     text = (
         f"[TABLE] {table_name or 'table'} [COLUMN] {column_name} "
-        f"[TYPE] {data_type or 'text'} [VALUES] {' | '.join(str(value) for value in values if value is not None)}"
+        f"[TYPE] {data_type or 'text'} [VALUES] {' | '.join(sample_values)}"
     )
     prediction = detector.predict(text)
     if prediction.label == "NOT_SENSITIVE":

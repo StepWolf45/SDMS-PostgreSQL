@@ -7,6 +7,7 @@ sys.path.insert(0, str(ROOT))
 
 from app.config import get_settings
 from app.services.discovery import detect_column
+from app.services.ml_inference import serialize_ml_value
 from ml.offline_model import OfflineTfidfClassifier
 
 MODEL_PATH = ROOT / "ml" / "artifacts" / "offline-softmax-v1"
@@ -38,7 +39,14 @@ def test_ml_detection_receives_postgresql_type(monkeypatch):
     )
     monkeypatch.setattr("app.services.discovery.get_ml_detector", lambda: detector)
 
-    detect_column("release_year", [2006], "film", "year")
+    detect_column("release_year", [2006, 2007, 2008, 2009], "film", "year")
 
     assert len(texts) == 1
     assert "[TYPE] year" in texts[0]
+    assert "[VALUES] 2006 | 2007 | 2008" in texts[0]
+    assert "2009" not in texts[0]
+
+
+def test_ml_value_serialization():
+    assert serialize_ml_value(b"abc") == "<binary:3 bytes>"
+    assert serialize_ml_value(["A", "B"]) == '["A", "B"]'
