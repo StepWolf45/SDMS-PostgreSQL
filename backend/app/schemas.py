@@ -58,6 +58,20 @@ class UserListResponse(BaseModel):
     items: list[UserResponse]
 
 
+class DirectAccessView(BaseModel):
+    schema_name: str
+    table_name: str
+    view_schema: str
+    view_name: str
+
+
+class DirectAccessResponse(BaseModel):
+    role_name: str
+    database_name: str
+    password: str
+    views: list[DirectAccessView]
+
+
 class SourceTableResponse(BaseModel):
     schema_name: str
     table_name: str

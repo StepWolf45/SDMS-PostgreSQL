@@ -8,12 +8,19 @@ from app.models import DataRole, SessionToken, User
 from app.schemas import (
     DataRoleCreate,
     DataRoleResponse,
+    DirectAccessResponse,
     UserCreate,
     UserListResponse,
     UserResponse,
     UserUpdate,
 )
 from app.security import password_hash, require_admin, require_csrf, user_response
+from app.services.direct_access import (
+    migrate_direct_source,
+    provision_direct_user,
+    set_direct_user_access,
+    sync_published_metadata,
+)
 
 router = APIRouter(prefix="/api/admin", tags=["administration"])
 
@@ -49,6 +56,7 @@ def create_user(
     )
     session.add(user)
     session.flush()
+    set_direct_user_access(session, user)
     record_audit(
         session,
         request,
@@ -89,6 +97,7 @@ def update_user(
         user.is_active = payload.is_active
         if not payload.is_active:
             session.execute(delete(SessionToken).where(SessionToken.user_id == user.id))
+    set_direct_user_access(session, user)
     record_audit(
         session,
         request,
@@ -100,6 +109,39 @@ def update_user(
     )
     session.commit()
     return user_response(session, user)
+
+
+@router.post("/users/{user_id}/database-access", response_model=DirectAccessResponse)
+def database_access(
+    user_id: int,
+    request: Request,
+    context=Depends(require_csrf),
+    _: User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> dict:
+    user = session.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="Пользователь не найден")
+    if user.system_role != "USER" or not user.is_active:
+        raise HTTPException(status_code=422, detail="SQL-доступ доступен только активному пользователю")
+    migrate_direct_source(session)
+    result = provision_direct_user(session, user, reset_password=True)
+    sync_published_metadata(session)
+    record_audit(
+        session,
+        request,
+        action="DATABASE_ACCESS_RESET",
+        user=context.user,
+        object_type="USER",
+        object_id=str(user.id),
+        details={
+            "role_name": result["role_name"],
+            "database_name": result["database_name"],
+            "view_count": len(result["views"]),
+        },
+    )
+    session.commit()
+    return result
 
 
 @router.get("/roles", response_model=list[DataRoleResponse])

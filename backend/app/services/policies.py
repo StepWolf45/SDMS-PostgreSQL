@@ -11,6 +11,7 @@ from app.connections import SourceEngines, get_source_engines
 from app.database import engine, runtime_engine
 from app.models import ContextKey, RegisteredTable, TableAccess, TableColumn, User, utcnow
 from app.services.catalog import read_columns, schema_signature
+from app.services.direct_access import grant_view_access
 from app.services.target_sync import sync_target_metadata, target_context_secret
 
 MASK_FUNCTIONS = {
@@ -156,6 +157,7 @@ def publish_table(session: Session, registered: RegisteredTable) -> None:
         connection.execute(text(f"ALTER VIEW {view} OWNER TO sdms_view_owner"))
         connection.execute(text(f"REVOKE ALL ON {view} FROM PUBLIC"))
         connection.execute(text(f"GRANT SELECT ON {view} TO sdms_runtime"))
+        grant_view_access(session, connection, registered)
     registered.status = "PUBLISHED"
     registered.published_at = utcnow()
     registered.last_error = None
