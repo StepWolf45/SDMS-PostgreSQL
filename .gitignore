@@ -13,3 +13,8 @@ frontend/playwright-report/
 docker-compose.override.yml
 coverage.xml
 htmlcov/
+*.docx
+*.pdf
+ml/data/
+ml/reports/
+ml/artifacts/*/model.json
