@@ -24,6 +24,9 @@ ID_TO_LABEL = {index: label for index, label in LABEL_TO_ID.items()}
 
 def load_dataset(split):
     rows = [json.loads(line) for line in (ROOT / "ml" / "data" / f"{split}.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    auxiliary = ROOT / "ml" / "data" / f"hard_{split}.jsonl"
+    if auxiliary.exists():
+        rows.extend(json.loads(line) for line in auxiliary.read_text(encoding="utf-8").splitlines() if line.strip())
     return Dataset.from_list(rows)
 
 
