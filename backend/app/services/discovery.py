@@ -1,6 +1,40 @@
+import logging
 import re
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Callable
+
+from app.config import get_settings
+
+logger = logging.getLogger(__name__)
+_ml_detector = None
+_ml_load_failed = False
+
+
+def get_ml_detector():
+    global _ml_detector, _ml_load_failed
+    if not get_settings().ml_enabled or _ml_load_failed:
+        return None
+    if _ml_detector is None:
+        try:
+            project_root = Path(__file__).resolve().parents[3]
+            if str(project_root) not in sys.path:
+                sys.path.insert(0, str(project_root))
+            from ml.offline_model import OfflineTfidfClassifier
+
+            configured = Path(get_settings().ml_model_path)
+            candidates = [configured] if configured.is_absolute() else [
+                Path(__file__).resolve().parents[3] / configured,
+                Path(__file__).resolve().parents[2] / configured,
+            ]
+            model_path = next(path for path in candidates if path.exists())
+            _ml_detector = OfflineTfidfClassifier.load(model_path)
+        except Exception as exc:
+            _ml_load_failed = True
+            logger.warning("ML detector is unavailable: %s", exc)
+            return None
+    return _ml_detector
 
 
 @dataclass(frozen=True)
@@ -29,6 +63,34 @@ class Detection:
     sample_rows: int
     reason: str
     row_numbers: list[int]
+
+
+def ml_detection(column_name: str, values: list[Any], table_name: str = "") -> Detection | None:
+    detector = get_ml_detector()
+    if detector is None:
+        return None
+    text = (
+        f"[TABLE] {table_name or 'table'} [COLUMN] {column_name} "
+        f"[TYPE] text [VALUES] {' | '.join(str(value) for value in values if value is not None)}"
+    )
+    prediction = detector.predict(text)
+    if prediction.label == "NOT_SENSITIVE":
+        return None
+    levels = {"PII": 3, "PHI": 4, "FIN": 4, "AUTH": 4, "COMMERCIAL": 3}
+    reason = f"ML TF-IDF classifier; p={prediction.confidence:.3f}"
+    if prediction.needs_review:
+        reason += "; требуется проверка администратора"
+    return Detection(
+        detector_code="ML_TFIDF_V1",
+        sensitivity_code=prediction.label,
+        level=levels[prediction.label],
+        confidence=round(prediction.confidence, 3),
+        match_ratio=0.0,
+        matched_rows=0,
+        sample_rows=len([value for value in values if value is not None and str(value).strip()]),
+        reason=reason,
+        row_numbers=[],
+    )
 
 
 def digits(value: str) -> str:
@@ -109,7 +171,7 @@ DETECTORS = (
 )
 
 
-def detect_column(column_name: str, values: list[Any]) -> list[Detection]:
+def detect_column(column_name: str, values: list[Any], table_name: str = "") -> list[Detection]:
     prepared = [(index, str(value).strip()) for index, value in enumerate(values, 1) if value is not None and str(value).strip()]
     organizational_column = re.search(
         r"(?:^|_)(?:department|dept|unit|отдел|подраздел)(?:_|$)", column_name.lower()
@@ -161,4 +223,7 @@ def detect_column(column_name: str, values: list[Any]) -> list[Detection]:
                 row_numbers=matched_rows[:20],
             )
         )
+    ml_result = ml_detection(column_name, values, table_name)
+    if ml_result is not None:
+        findings.append(ml_result)
     return sorted(findings, key=lambda item: (item.confidence, item.level), reverse=True)

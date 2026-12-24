@@ -1,0 +1,30 @@
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from app.config import get_settings
+from app.services.discovery import detect_column
+from ml.offline_model import OfflineTfidfClassifier
+
+MODEL_PATH = ROOT / "ml" / "artifacts" / "offline-softmax-v1"
+
+
+def test_offline_model_prediction():
+    model = OfflineTfidfClassifier.load(MODEL_PATH)
+    assert model.predict("[COLUMN] email [VALUES] person@example.test").label == "PII"
+    assert model.predict("[COLUMN] api_token [VALUES] sk_test_123456").label == "AUTH"
+    assert model.predict("[COLUMN] department [VALUES] Кардиология").label == "NOT_SENSITIVE"
+
+
+def test_ml_detection_is_optional():
+    settings = get_settings()
+    settings.ml_enabled = True
+    settings.ml_model_path = str(MODEL_PATH)
+    try:
+        findings = detect_column("col_a", ["person@example.test"], "test_table")
+        assert any(item.detector_code == "ML_TFIDF_V1" for item in findings)
+        assert findings[0].sensitivity_code == "PII"
+    finally:
+        settings.ml_enabled = False

@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     audit_retention_days: int = 90
     frontend_dist: str | None = None
     credentials_key: str | None = None
+    ml_enabled: bool = False
+    ml_model_path: str = "ml/artifacts/offline-softmax-v1"
 
 
 @lru_cache

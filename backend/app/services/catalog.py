@@ -159,7 +159,9 @@ def scan_table(
             rows = connection.execute(select(source).limit(scan.sample_size)).mappings().all()
         for column in synchronized:
             findings = detect_column(
-                column.column_name, [row[column.column_name] for row in rows]
+                column.column_name,
+                [row[column.column_name] for row in rows],
+                registered.table_name,
             )
             for finding in findings:
                 session.add(
