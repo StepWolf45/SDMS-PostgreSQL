@@ -27,11 +27,16 @@ def load_dataset(split):
     auxiliary = ROOT / "ml" / "data" / f"hard_{split}.jsonl"
     if auxiliary.exists():
         rows.extend(json.loads(line) for line in auxiliary.read_text(encoding="utf-8").splitlines() if line.strip())
+    postgres = ROOT / "ml" / "data" / f"postgres_{split}.jsonl"
+    if split != "test" and postgres.exists():
+        postgres_rows = [json.loads(line) for line in postgres.read_text(encoding="utf-8").splitlines() if line.strip()]
+        weight = int(os.getenv("SDMS_POSTGRES_TRAIN_WEIGHT", "8")) if split == "train" else 1
+        rows.extend(postgres_rows * weight)
     return Dataset.from_list(rows)
 
 
 def main():
-    model_name = CONFIG["model_name"]
+    model_name = os.getenv("SDMS_MODEL_NAME", CONFIG["model_name"])
     offline = os.getenv("SDMS_MODEL_OFFLINE", "0") == "1"
     tokenizer = AutoTokenizer.from_pretrained(model_name, local_files_only=offline)
 
@@ -58,7 +63,7 @@ def main():
         label2id=LABEL_TO_ID,
         local_files_only=offline,
     )
-    output_dir = Path(CONFIG["model_dir"])
+    output_dir = Path(os.getenv("SDMS_TRANSFORMER_MODEL_DIR", CONFIG["model_dir"]))
     if not output_dir.is_absolute():
         output_dir = ROOT / output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -73,8 +78,8 @@ def main():
 
     arguments = TrainingArguments(
         output_dir=str(output_dir / "checkpoints"),
-        num_train_epochs=CONFIG["epochs"],
-        learning_rate=CONFIG["learning_rate"],
+        num_train_epochs=int(os.getenv("SDMS_EPOCHS", CONFIG["epochs"])),
+        learning_rate=float(os.getenv("SDMS_LEARNING_RATE", CONFIG["learning_rate"])),
         weight_decay=CONFIG["weight_decay"],
         per_device_train_batch_size=CONFIG["batch_size"],
         per_device_eval_batch_size=CONFIG["eval_batch_size"],
@@ -110,16 +115,17 @@ def main():
         y_pred = [ID_TO_LABEL[int(value)] for value in np.argmax(logits, axis=-1)]
         y_true = [ID_TO_LABEL[int(value)] for value in prediction.label_ids]
         reports[split] = classification_metrics(y_true, y_pred, LABELS)
+    uses_postgres = (ROOT / "ml" / "data" / "postgres_train.jsonl").exists()
     metrics = {
-        "model": CONFIG["model_version"],
+        "model": os.getenv("SDMS_MODEL_VERSION", CONFIG["model_version"]),
         "base_model": model_name,
-        "dataset": "SDMS-RU-Synthetic-v1",
+        "dataset": "SDMS-RU-Synthetic-v1+DVD-Rental-v1" if uses_postgres else "SDMS-RU-Synthetic-v1",
         "config": CONFIG,
         "results": reports,
     }
     report_dir = ROOT / "ml" / "reports"
     report_dir.mkdir(parents=True, exist_ok=True)
-    (report_dir / "metrics.json").write_text(
+    (report_dir / os.getenv("SDMS_TRAINING_REPORT", "metrics.json")).write_text(
         json.dumps(metrics, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     print(json.dumps(metrics, ensure_ascii=False, indent=2))
