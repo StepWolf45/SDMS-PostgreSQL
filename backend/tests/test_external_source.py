@@ -26,10 +26,12 @@ def test_external_postgresql_connection(client, database_url):
     try:
         external_url = ADMIN_URL.rsplit("/", 1)[0] + f"/{name}"
         with psycopg.connect(external_url, autocommit=True) as connection:
+            connection.execute("CREATE DOMAIN public.publication_year AS integer")
             connection.execute(
                 """
                 CREATE TABLE public.clients (
                     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                    release_year public.publication_year,
                     full_name text,
                     email text,
                     card_number varchar(19),
@@ -80,6 +82,7 @@ def test_external_postgresql_connection(client, database_url):
         assert scan.status_code == 200, scan.text
         detail = client.get(f"/api/catalog/tables/{table_id}").json()
         columns = detail["columns"]
+        assert {column["column_name"]: column["data_type"] for column in columns}["release_year"] == "publication_year"
         assert {column["column_name"]: column["sensitivity_code"] for column in columns}["email"] == "PII"
         decisions = []
         for column in columns:

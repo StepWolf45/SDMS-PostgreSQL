@@ -61,7 +61,7 @@ def read_columns(
         columns.append(
             {
                 "name": column["name"],
-                "data_type": column["type"].as_generic().compile(dialect=source_engine.dialect),
+                "data_type": column["type"].compile(dialect=source_engine.dialect),
                 "nullable": bool(column["nullable"]),
                 "primary_key": column["name"] in primary_key,
                 "ordinal_position": len(columns) + 1,
