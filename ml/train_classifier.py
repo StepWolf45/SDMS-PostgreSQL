@@ -96,7 +96,10 @@ def main():
         compute_metrics=compute_metrics,
         processing_class=tokenizer,
     )
-    trainer.train()
+    resume_checkpoint = os.getenv("SDMS_RESUME_FROM_CHECKPOINT")
+    if resume_checkpoint and resume_checkpoint.lower() in {"1", "true", "yes"}:
+        resume_checkpoint = True
+    trainer.train(resume_from_checkpoint=resume_checkpoint or None)
     trainer.save_model(str(output_dir))
     tokenizer.save_pretrained(str(output_dir))
 
