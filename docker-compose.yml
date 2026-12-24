@@ -36,6 +36,7 @@ services:
       SDMS_BOOTSTRAP_DEMO_USERS: "true"
       SDMS_DEMO_USER_PASSWORD: Demo123!
       SDMS_COOKIE_SECURE: "false"
+      SDMS_ML_ENABLED: "true"
     ports:
       - "8000:8000"
     healthcheck:
