@@ -158,6 +158,11 @@ def test_external_postgresql_connection(client, database_url):
             headers={"X-CSRF-Token": admin_auth["csrf_token"]},
         )
         assert deleted.status_code == 204, deleted.text
+        with psycopg.connect(external_url, autocommit=True) as connection:
+            connection.execute(
+                "UPDATE sdms.registered_tables SET source_key = 'default' WHERE id = %s",
+                (table_id,),
+            )
         admin_headers = {"X-CSRF-Token": admin_auth["csrf_token"]}
         re_registered = client.post(
             "/api/catalog/tables",

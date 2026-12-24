@@ -106,6 +106,13 @@ def sync_target_metadata(
                 for user in users
             ],
         )
+        connection.execute(
+            text(
+                "UPDATE sdms.registered_tables "
+                "SET source_key = 'deleted:' || id::text "
+                "WHERE status = 'DELETED' AND source_key = 'default'"
+            )
+        )
         upsert(
             connection,
             RegisteredTable,
