@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG = json.loads((ROOT / "ml" / "config.json").read_text(encoding="utf-8"))
 LABELS = CONFIG["labels"]
 LABEL_TO_ID = {label: index for index, label in enumerate(LABELS)}
-ID_TO_LABEL = {index: label for index, label in LABEL_TO_ID.items()}
+ID_TO_LABEL = {index: label for label, index in LABEL_TO_ID.items()}
 
 
 def load_dataset(split):
