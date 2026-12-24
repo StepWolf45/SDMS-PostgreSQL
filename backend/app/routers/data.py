@@ -7,14 +7,23 @@ from app.connections import active_source_key
 from app.database import get_db
 from app.models import RegisteredTable, TableColumn, User
 from app.schemas import (
+    DirectAccessGuide,
     RegisteredTableResponse,
     RowsResponse,
     TableDetailResponse,
 )
 from app.security import get_current_user
+from app.services.direct_access import direct_access_guide
 from app.services.policies import has_table_access, read_published_rows
 
 router = APIRouter(prefix="/api/data", tags=["data"])
+
+
+@router.get("/direct-access", response_model=DirectAccessGuide)
+def direct_access(
+    user: User = Depends(get_current_user), session: Session = Depends(get_db)
+) -> dict:
+    return direct_access_guide(session, user)
 
 
 def accessible_table(session: Session, table_id: int, user: User) -> RegisteredTable:

@@ -65,11 +65,14 @@ class DirectAccessView(BaseModel):
     view_name: str
 
 
-class DirectAccessResponse(BaseModel):
+class DirectAccessGuide(BaseModel):
     role_name: str
     database_name: str
-    password: str
     views: list[DirectAccessView]
+
+
+class DirectAccessResponse(DirectAccessGuide):
+    password: str
 
 
 class SourceTableResponse(BaseModel):

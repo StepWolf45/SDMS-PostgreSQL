@@ -48,6 +48,15 @@ def published_tables(session: Session) -> list[RegisteredTable]:
     )
 
 
+def lockdown_source_schema(session: Session, connection: Connection, schema_name: str) -> None:
+    sources = get_source_engines(session)
+    schema = quoted(connection, schema_name)
+    connection.execute(text(f"REVOKE ALL ON SCHEMA {schema} FROM PUBLIC"))
+    connection.execute(text(f"GRANT USAGE ON SCHEMA {schema} TO sdms_runtime, sdms_view_owner"))
+    admin = quoted(connection, sources.admin.url.username)
+    connection.execute(text(f"GRANT USAGE, CREATE ON SCHEMA {schema} TO {admin}"))
+
+
 def ensure_role(connection: Connection, user: User, reset_password: bool = False) -> str | None:
     role_name = direct_role_name(user)
     role = quoted(connection, role_name)
@@ -70,6 +79,7 @@ def ensure_role(connection: Connection, user: User, reset_password: bool = False
 
 
 def grant_view_access(session: Session, connection: Connection, registered: RegisteredTable) -> None:
+    lockdown_source_schema(session, connection, registered.schema_name)
     view = qualified_view(connection, registered)
     users = session.scalars(
         select(User).where(User.system_role == "USER", User.is_active.is_(True))
@@ -83,8 +93,10 @@ def provision_direct_user(session: Session, user: User, reset_password: bool = F
     sources = get_source_engines(session)
     with sources.admin.begin() as connection:
         password = ensure_role(connection, user, reset_password)
+        lockdown_source_schema(session, connection, "public")
         views = published_tables(session)
         for registered in views:
+            lockdown_source_schema(session, connection, registered.schema_name)
             connection.execute(
                 text(
                     f"GRANT SELECT ON {qualified_view(connection, registered)} "
@@ -107,6 +119,27 @@ def provision_direct_user(session: Session, user: User, reset_password: bool = F
     }
 
 
+def direct_access_guide(session: Session, user: User) -> dict:
+    from app.services.policies import has_table_access
+
+    sources = get_source_engines(session)
+    views = [
+        {
+            "schema_name": registered.schema_name,
+            "table_name": registered.table_name,
+            "view_schema": registered.view_schema,
+            "view_name": registered.view_name,
+        }
+        for registered in published_tables(session)
+        if has_table_access(session, registered, user)
+    ]
+    return {
+        "role_name": direct_role_name(user),
+        "database_name": sources.admin.url.database,
+        "views": views,
+    }
+
+
 def sync_published_metadata(session: Session) -> None:
     from app.services.target_sync import sync_target_metadata
 
@@ -123,6 +156,7 @@ def provision_all_users(session: Session) -> None:
         select(User).where(User.system_role == "USER", User.is_active.is_(True))
     ).all()
     with sources.admin.begin() as connection:
+        lockdown_source_schema(session, connection, "public")
         for user in users:
             ensure_role(connection, user)
         for registered in published_tables(session):
