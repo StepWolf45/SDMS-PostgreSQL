@@ -1,0 +1,17 @@
+{
+  "model_type": "offline-tfidf-softmax-v1",
+  "labels": [
+    "PII",
+    "PHI",
+    "FIN",
+    "AUTH",
+    "NOT_SENSITIVE"
+  ],
+  "accept_threshold": 0.8,
+  "review_threshold": 0.65,
+  "max_length": 96,
+  "best_epoch": 6,
+  "vocabulary_size": 4000,
+  "training": "25 epochs, Adam, batch 128, learning rate 0.03, weight decay 0.0001",
+  "synthetic_data_only": true
+}
