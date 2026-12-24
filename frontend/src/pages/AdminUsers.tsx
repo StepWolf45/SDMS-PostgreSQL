@@ -125,7 +125,7 @@ export default function AdminUsers() {
         <p><strong>Роль:</strong> <code>{databaseAccess.role_name}</code></p>
         <p><strong>Новый пароль PostgreSQL:</strong> <code>{databaseAccess.password}</code></p>
         <p><small>Предыдущий SQL-пароль этой роли перестал работать. Сохраните новый пароль в менеджере паролей.</small></p>
-        {databaseAccess.views.length > 0 ? databaseAccess.views.map((view) => <pre key={`${view.view_schema}.${view.view_name}`}>{`SELECT * FROM "${view.view_schema}"."${view.view_name}" LIMIT 100;`}</pre>) : <p>После публикации таблицы нажмите «SQL доступ» повторно, чтобы получить готовый запрос.</p>}
+        <p><small>Передайте пользователю роль и пароль. Инструкция подключения и SQL-запросы доступны на его странице таблиц.</small></p>
       </section>}
     </div>
   );

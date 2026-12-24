@@ -4,6 +4,12 @@ import DataGrid from '../components/DataGrid';
 import { EmptyState, Notice, Spinner } from '../components/UI';
 import type { RegisteredTable, RowsResponse, TableDetail } from '../types';
 
+interface DirectAccessGuide {
+  role_name: string;
+  database_name: string;
+  views: Array<{ schema_name: string; table_name: string; view_schema: string; view_name: string }>;
+}
+
 export default function UserData() {
   const [tables, setTables] = useState<RegisteredTable[]>([]);
   const [detail, setDetail] = useState<TableDetail | null>(null);
@@ -11,14 +17,20 @@ export default function UserData() {
   const [loading, setLoading] = useState(true);
   const [rowsLoading, setRowsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [guide, setGuide] = useState<DirectAccessGuide | null>(null);
+  const [showGuide, setShowGuide] = useState(true);
 
   useEffect(() => { void initialize(); }, []);
 
   async function initialize() {
     setLoading(true);
     try {
-      const items = await api<RegisteredTable[]>('/api/data/tables');
+      const [items, accessGuide] = await Promise.all([
+        api<RegisteredTable[]>('/api/data/tables'),
+        api<DirectAccessGuide>('/api/data/direct-access'),
+      ]);
       setTables(items);
+      setGuide(accessGuide);
       if (items.length) await openTable(items[0].id);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Ошибка загрузки');
@@ -69,6 +81,17 @@ export default function UserData() {
           </section>
         </div>
       )}
+      {guide && tables.length > 0 && <section className="panel">
+        <div className="section-heading"><div><h3>Подключение через pgAdmin</h3><p>Те же права и маскировка, что в веб-просмотре</p></div><button className="secondary-button" onClick={() => setShowGuide(!showGuide)}>{showGuide ? 'Скрыть инструкцию' : 'Показать инструкцию'}</button></div>
+        {showGuide && <>
+          <ol>
+            <li>Попросите администратора выдать вам SQL-роль и пароль на странице «Пользователи».</li>
+            <li>Создайте новое подключение в pgAdmin. Хост и порт уточните у администратора. База данных: <code>{guide.database_name}</code>. Имя пользователя: <code>{guide.role_name}</code>. Пароль — выданный администратором.</li>
+            <li>Откройте <strong>Query Tool</strong> и выполните запрос для нужной таблицы. Исходная схема и значения исходных таблиц будут недоступны.</li>
+          </ol>
+          {guide.views.map((view) => <div key={`${view.schema_name}.${view.table_name}`}><strong>{view.schema_name}.{view.table_name}</strong><pre>{`SELECT * FROM "${view.view_schema}"."${view.view_name}" LIMIT 100;`}</pre></div>)}
+        </>}
+      </section>}
     </div>
   );
 }
