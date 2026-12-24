@@ -152,6 +152,12 @@ def test_external_postgresql_connection(client, database_url):
         assert rows.json()["total"] == 2
         assert rows.json()["items"][0]["card_number"].startswith("****")
 
+        guide = client.get("/api/data/direct-access")
+        assert guide.status_code == 200, guide.text
+        assert guide.json()["role_name"] == f"sdms_u_{operator['id']}"
+        assert "password" not in guide.json()
+        assert any(view["view_name"] == published.json()["view_name"] for view in guide.json()["views"])
+
         admin_auth = login(client)
         direct_access = client.post(
             f"/api/admin/users/{operator['id']}/database-access",
@@ -174,6 +180,9 @@ def test_external_postgresql_connection(client, database_url):
         assert direct_row[1] == operator["id"]
         assert direct_row[2] == "ivan@example.test"
         assert direct_row[3].startswith("****")
+        with psycopg.connect(direct_url.render_as_string(hide_password=False)) as connection:
+            assert not connection.execute("SELECT has_schema_privilege(session_user, 'public', 'USAGE')").fetchone()[0]
+            assert connection.execute("SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'").fetchone()[0] == 0
 
         deleted = client.delete(
             f"/api/catalog/tables/{table_id}",
