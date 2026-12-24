@@ -8,6 +8,8 @@ from sqlalchemy import MetaData, Table, create_engine, inspect, select
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
+from app.services.ml_inference import serialize_ml_value
+
 OUT = ROOT / "ml" / "data"
 
 TABLE_SPLITS = {
@@ -66,18 +68,6 @@ def source_engine():
         session.close()
 
 
-def serialize_value(value):
-    if isinstance(value, (bytes, bytearray, memoryview)):
-        return f"<binary:{len(value)} bytes>"
-    if hasattr(value, "isoformat"):
-        text = value.isoformat()
-    elif isinstance(value, (list, dict)):
-        text = json.dumps(value, ensure_ascii=False, default=str)
-    else:
-        text = str(value)
-    return " ".join(text.split())[:500]
-
-
 def build_rows(engine):
     inspector = inspect(engine)
     table_names = set(inspector.get_table_names(schema="public")) - {"alembic_version"}
@@ -98,7 +88,7 @@ def build_rows(engine):
             name = column["name"]
             data_type = column["type"].compile(dialect=engine.dialect)
             values = [
-                serialize_value(sample[name])
+                serialize_ml_value(sample[name])
                 for sample in sample_rows
                 if sample[name] is not None
             ]
