@@ -24,3 +24,9 @@ def test_medical_dictionary_excludes_department_names():
     assert detect_column("department", ["Терапия", "Кардиология", "Терапия"]) == []
     diagnosis = detect_column("diagnosis", ["I10 Артериальная гипертензия"])
     assert diagnosis[0].sensitivity_code == "PHI"
+
+
+def test_address_rule_excludes_technical_identifiers():
+    findings = detect_column("address_id", [1, 2, 3])
+    assert all(finding.detector_code != "ADDRESS" for finding in findings)
+    assert detect_column("address", ["г. Москва, ул. Ленина"])[0].detector_code == "ADDRESS"

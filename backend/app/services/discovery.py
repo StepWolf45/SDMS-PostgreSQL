@@ -46,7 +46,10 @@ class Detector:
     content_threshold: float = 0.2
 
     def matches_name(self, column_name: str) -> bool:
-        return re.search(self.name_pattern, column_name.lower()) is not None
+        normalized = column_name.lower()
+        if self.code == "ADDRESS" and normalized.endswith(("_id", "_number")):
+            return False
+        return re.search(self.name_pattern, normalized) is not None
 
 
 @dataclass(frozen=True)

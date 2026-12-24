@@ -155,8 +155,11 @@ def scan_table(
             schema=registered.schema_name,
             autoload_with=sources.admin,
         )
+        query = select(source)
+        if source.primary_key.columns:
+            query = query.order_by(*source.primary_key.columns)
         with sources.admin.connect() as connection:
-            rows = connection.execute(select(source).limit(scan.sample_size)).mappings().all()
+            rows = connection.execute(query.limit(scan.sample_size)).mappings().all()
         for column in synchronized:
             findings = detect_column(
                 column.column_name,
