@@ -1,3 +1,5 @@
+import logging
+
 from pwdlib import PasswordHash
 from secrets import token_hex
 from sqlalchemy import select
@@ -7,6 +9,7 @@ from app.database import SessionLocal
 from app.models import ContextKey, DataRole, User
 
 password_hash = PasswordHash.recommended()
+logger = logging.getLogger(__name__)
 
 
 def bootstrap() -> None:
@@ -57,3 +60,12 @@ def bootstrap() -> None:
                             is_active=True,
                         )
                     )
+    from app.services.direct_access import migrate_direct_source, provision_all_users
+
+    with SessionLocal() as session:
+        try:
+            migrate_direct_source(session)
+            provision_all_users(session)
+        except Exception as exc:
+            logger.warning("Direct database access initialization failed: %s", exc)
+
