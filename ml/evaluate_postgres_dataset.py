@@ -3,7 +3,6 @@ import json
 from pathlib import Path
 
 from evaluate_shared import classification_metrics
-from inference import MlDetector
 from offline_model import LABELS, OfflineTfidfClassifier
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,16 +25,12 @@ def metrics(y_true, y_pred):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--split", choices=("all", "train", "validation", "test"), default="all")
-    parser.add_argument("--transformer", action="store_true")
     parser.add_argument("--tfidf-dir", default="ml/artifacts/offline-softmax-v1")
-    parser.add_argument("--transformer-dir")
     parser.add_argument("--report", default="postgres_baseline.json")
     args = parser.parse_args()
     rows = load_rows(args.split)
     y_true = [row["label"] for row in rows]
     models = {"tfidf": OfflineTfidfClassifier.load(ROOT / args.tfidf_dir)}
-    if args.transformer:
-        models["transformer"] = MlDetector(args.transformer_dir)
     report = {"split": args.split, "examples": len(rows), "models": {}}
     for name, model in models.items():
         predictions = [model.predict(row["text"]) for row in rows]
