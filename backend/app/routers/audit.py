@@ -8,8 +8,9 @@ from app.audit import record_audit
 from app.config import get_settings
 from app.database import get_db
 from app.models import AuditEvent, RegisteredTable, User
-from app.schemas import ArchiveResponse, AuditEventResponse, AuditListResponse
+from app.schemas import ArchiveResponse, AuditEventResponse, AuditListResponse, SqlAuditListResponse
 from app.security import require_admin, require_csrf
+from app.services.pgaudit import read_pgaudit_events
 
 router = APIRouter(prefix="/api/audit", tags=["audit"])
 settings = get_settings()
@@ -65,6 +66,18 @@ def list_events(
         response.table_name = tables[event.table_id].display_name if event.table_id in tables else None
         items.append(response)
     return AuditListResponse(items=items, total=total, page=page, page_size=page_size)
+
+
+@router.get("/sql", response_model=SqlAuditListResponse)
+def sql_events(
+    username: str | None = Query(default=None, max_length=64),
+    relation: str | None = Query(default=None, max_length=100),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=25, ge=1, le=100),
+    _: User = Depends(require_admin),
+    session: Session = Depends(get_db),
+) -> dict:
+    return read_pgaudit_events(session, username, relation, page, page_size)
 
 
 @router.post("/archive", response_model=ArchiveResponse)

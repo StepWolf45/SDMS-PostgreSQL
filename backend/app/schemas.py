@@ -258,6 +258,25 @@ class AuditListResponse(BaseModel):
     page_size: int
 
 
+class SqlAuditEventResponse(BaseModel):
+    id: str
+    occurred_at: str
+    username: str
+    database_name: str
+    ip_address: str | None
+    command: str
+    relation: str
+    object_type: str
+
+
+class SqlAuditListResponse(BaseModel):
+    configured: bool
+    items: list[SqlAuditEventResponse]
+    total: int
+    page: int
+    page_size: int
+
+
 class ArchiveResponse(BaseModel):
     archived: int
 
