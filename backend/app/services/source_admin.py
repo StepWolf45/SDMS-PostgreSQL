@@ -1,5 +1,6 @@
 from pathlib import Path
 from secrets import token_hex
+from uuid import uuid4
 
 from alembic import command
 from alembic.config import Config
@@ -131,6 +132,7 @@ def deactivate_current_source(session: Session) -> None:
         ).all()
         for registered in tables:
             registered.source_key = "archived"
+            registered.view_name = f"archived_{registered.id}_{uuid4().hex[:24]}"
 
 
 def connect_source(session: Session, payload: ConnectionRequest) -> DataSourceConfig:

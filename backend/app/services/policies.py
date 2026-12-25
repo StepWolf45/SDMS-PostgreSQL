@@ -3,6 +3,7 @@ import hmac
 from contextlib import contextmanager
 from secrets import token_hex
 from typing import Any, Iterator
+from uuid import uuid4
 
 from sqlalchemy import Connection, select, text
 from sqlalchemy.orm import Session
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.connections import SourceEngines, get_source_engines
 from app.database import engine, runtime_engine
 from app.models import ContextKey, RegisteredTable, TableAccess, TableColumn, User, utcnow
-from app.services.catalog import read_columns, schema_signature
+from app.services.catalog import read_columns, schema_signature, stable_view_name
 from app.services.direct_access import grant_view_access
 from app.services.target_sync import sync_target_metadata, target_context_secret
 
@@ -112,6 +113,8 @@ def ddl_connection(
 def publish_table(session: Session, registered: RegisteredTable) -> None:
     columns = validate_publication(session, registered)
     sources = sources_for_table(session, registered)
+    previous_view = qualified(registered.view_schema, registered.view_name)
+    registered.view_name = stable_view_name(registered.schema_name, registered.table_name)
     source = qualified(registered.schema_name, registered.table_name)
     view = qualified(registered.view_schema, registered.view_name)
     with ddl_connection(session, registered) as connection:
@@ -150,6 +153,7 @@ def publish_table(session: Session, registered: RegisteredTable) -> None:
                 expressions.append(f"sdms.mask_column({column.id}, {name}::text) AS {name}")
             else:
                 expressions.append(name)
+        connection.execute(text(f"DROP VIEW IF EXISTS {previous_view}"))
         connection.execute(text(f"DROP VIEW IF EXISTS {view}"))
         connection.execute(
             text(f"CREATE VIEW {view} AS SELECT {', '.join(expressions)} FROM {source}")
@@ -208,6 +212,7 @@ def delete_table_artifacts(session: Session, registered: RegisteredTable) -> Non
             connection.execute(text(f"ALTER TABLE {source} DISABLE ROW LEVEL SECURITY"))
     registered.status = "DELETED"
     registered.source_key = f"deleted:{registered.id}"
+    registered.view_name = f"deleted_{registered.id}_{uuid4().hex[:24]}"
     registered.published_at = None
     registered.last_error = None
     session.flush()

@@ -1,7 +1,6 @@
 import json
 from hashlib import sha256
 from typing import Any
-from uuid import uuid4
 
 from sqlalchemy import MetaData, Table, inspect, select
 from sqlalchemy.engine import Engine
@@ -22,6 +21,13 @@ class CatalogError(Exception):
 
 def allowed_schema(schema: str) -> bool:
     return schema not in EXCLUDED_SCHEMAS and not schema.startswith("pg_")
+
+
+def stable_view_name(schema: str, table: str) -> str:
+    candidate = f"{schema}__{table}"
+    if len(candidate.encode("utf-8")) <= 63:
+        return candidate
+    return f"sdms_{sha256(candidate.encode('utf-8')).hexdigest()[:24]}"
 
 
 def list_source_tables(session: Session) -> list[dict[str, Any]]:
@@ -117,7 +123,7 @@ def register_table(
         display_name=(display_name or table).strip(),
         status="REGISTERED",
         source_key=sources.source_key,
-        view_name=f"table_{uuid4().hex[:24]}",
+        view_name=stable_view_name(schema, table),
         schema_signature=schema_signature(columns),
         created_by=user.id,
     )
