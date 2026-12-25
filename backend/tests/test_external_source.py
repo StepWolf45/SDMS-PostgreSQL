@@ -145,6 +145,7 @@ def test_external_postgresql_connection(client, database_url):
         assert preview.json()["items"][0]["email"] == "ivan@example.test"
         published = client.post(f"/api/policies/tables/{table_id}/publish", headers=headers)
         assert published.status_code == 200, published.text
+        assert published.json()["view_name"] == "public__clients"
 
         login(client, "operator", "Demo123!")
         rows = client.get(f"/api/data/tables/{table_id}/rows")

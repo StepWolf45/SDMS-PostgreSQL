@@ -117,6 +117,7 @@ def test_complete_security_workflow(client, database_url):
     assert published.status_code == 200, published.text
     assert published.json()["status"] == "PUBLISHED"
     view_name = published.json()["view_name"]
+    assert view_name == "demo__patients"
 
     login(client, "operator", "Demo123!")
     available = client.get("/api/data/tables").json()
@@ -232,6 +233,7 @@ def test_complete_security_workflow(client, database_url):
     )
     assert registered_again.status_code == 201, registered_again.text
     assert registered_again.json()["id"] != table_id
+    assert registered_again.json()["view_name"] == "demo__patients"
 
     new_table_id = registered_again.json()["id"]
     assert client.post(f"/api/catalog/tables/{new_table_id}/scan", headers=headers).status_code == 200
